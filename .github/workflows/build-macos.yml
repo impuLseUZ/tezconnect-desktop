@@ -1,11 +1,13 @@
 # Builds Tez Connect for macOS on GitHub's Mac runners: checks that the code compiles
 # and its unit tests pass there, and publishes the unsigned .dmg as a build artifact.
-# See docs/MACOS.md.
+# For release tags (v*) it also attaches the .dmg to the GitHub release that the Windows
+# workflow creates. See docs/MACOS.md.
 name: Build macOS
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -76,3 +78,41 @@ jobs:
           path: src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    # Release tags only: attach the .dmg to the release created by the Windows workflow.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tez-connect-macos-*-${{ github.sha }}
+          merge-multiple: true
+          path: dmg
+
+      - name: Attach the .dmg to the release
+        run: |
+          # The Windows workflow creates the release (a draft until it is published);
+          # wait for it for up to 30 minutes.
+          for attempt in $(seq 1 60); do
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::No release $TAG: the Windows workflow did not create it. Rerun this job after it does."
+            exit 1
+          fi
+          # GitHub turns spaces in asset names into dots; do it here so the name is known.
+          mkdir upload
+          for file in dmg/*.dmg; do
+            cp "$file" "upload/$(basename "$file" | tr ' ' '.')"
+          done
+          gh release upload "$TAG" upload/*.dmg --clobber
+          ls upload
