@@ -23,8 +23,15 @@
 
 `.github/workflows/build-macos.yml` собирает программу на Mac-машине GitHub при каждом push в `main` и в каждом
 pull request (кроме изменений только в документации) и вручную («Actions → Build macOS → Run workflow», с галочкой
-для универсальной сборки Apple Silicon + Intel). Шаги: тесты фронтенда, `cargo test --lib`, `npx tauri build`.
-Готовый `.dmg` (без подписи) — в разделе «Artifacts» запуска, хранится 14 дней.
+для универсальной сборки Apple Silicon + Intel). Шаги: тесты фронтенда, `cargo test --lib`, `npx tauri build`,
+проверка подписи (`codesign --verify --deep --strict`). Готовый `.dmg` — в разделе «Artifacts» запуска, хранится
+14 дней.
+
+Тег выпуска (`v0.2.2` …) тоже запускает сборку: задание `release` ждёт до 30 минут, пока сборка Windows создаст
+выпуск на GitHub, и прикладывает к нему `.dmg` (пробелы в имени меняются на точки:
+`Tez.Connect_0.2.2_aarch64.dmg`). Публиковать черновик выпуска лучше после того, как оба файла на месте. Если
+Mac-машина GitHub так и не нашлась («The job was not acquired by Runner…»), достаточно перезапустить запуск: «Re-run
+failed jobs».
 
 ## Сборка на Mac
 
