@@ -524,6 +524,9 @@
     "newer": "{{latest}} versiyasi mavjud, sizda {{current}}.",
     "check": "Tekshirish",
     "checking": "Tekshirilmoqda…",
-    "openFailed": "Yuklab olish sahifasini ochib boʻlmadi"
+    "openFailed": "Yuklab olish sahifasini ochib boʻlmadi",
+    "notChecked": "Hali tekshirilmagan.",
+    "auto": "Yangilanishlarni avtomatik tekshirish",
+    "autoHelp": "Ishga tushganda va kuniga bir marta Tez Connect tezconnect.uz saytidan yangi versiya chiqqanini soʻraydi. Faqat dastur versiyasi va platforma yuboriladi. Oʻchirilgan boʻlsa, faqat «Tekshirish» tugmasi bosilganda tekshiriladi."
   }
 }

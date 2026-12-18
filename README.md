@@ -19,6 +19,10 @@ kept so existing data folders, autostart entries and LAN compatibility survive t
 
 - **Microsoft Store** — coming.
 - **Website**: [tezconnect.uz](https://tezconnect.uz) (Windows installer, with its SHA-256).
+- **GitHub**: [Releases](https://github.com/impuLseUZ/tezconnect-desktop/releases) — installers built by GitHub
+  Actions from the tagged source.
+
+The installer shows what the program sends and to whom before it installs anything; see [PRIVACY.md](PRIVACY.md).
 
 ## Build from source
 
@@ -73,4 +77,13 @@ ANY WARRANTY.
 The fonts are under the SIL Open Font License 1.1 — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The
 "Tez Connect" name and logo identify the official builds; forks should use their own name and logo.
 
-Code signing: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Privacy: [PRIVACY.md](PRIVACY.md).
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org) (once the project is accepted; until then the Windows installers are unsigned).
+Team roles, what is signed and how: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+## Privacy
+
+This program sends information only as described in [PRIVACY.md](PRIVACY.md): to the Tez Connect server, to
+connect computers by ID, and to tezconnect.uz, to learn about new versions (can be turned off in Settings → About).

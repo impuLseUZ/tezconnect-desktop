@@ -477,7 +477,20 @@ export function SettingsPage() {
               ]}
             />
           )}
-          <UpdateSettingsStatus />
+          {info && !info.packaged && (
+            <Row
+              label={t("update.auto")}
+              help={t("update.autoHelp")}
+              control={
+                <Switch
+                  checked={settings.checkUpdates}
+                  onCheckedChange={(v) => void save({ checkUpdates: v })}
+                  aria-label={t("update.auto")}
+                />
+              }
+            />
+          )}
+          <UpdateSettingsStatus manualOnly={Boolean(info && !info.packaged && !settings.checkUpdates)} />
           <Row
             label={t("settings.logs.folder")}
             help={

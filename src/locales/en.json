@@ -524,6 +524,9 @@
     "newer": "Version {{latest}} is available; you have {{current}}.",
     "check": "Check",
     "checking": "Checking…",
-    "openFailed": "Could not open the download page"
+    "openFailed": "Could not open the download page",
+    "notChecked": "Not checked yet.",
+    "auto": "Check for updates automatically",
+    "autoHelp": "At start and once a day Tez Connect asks tezconnect.uz whether a newer version exists. Only the program version and platform are sent. When off, it asks only when you press Check."
   }
 }

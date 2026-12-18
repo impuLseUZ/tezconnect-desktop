@@ -71,14 +71,18 @@ export function RequiredUpdateBar() {
   );
 }
 
-/** Settings → About: the state of updates, once the website has been read. */
-export function UpdateSettingsStatus() {
+/**
+ * Settings → About: the state of updates, once the website has been read. With automatic
+ * checks off it shows even before the first check, so the person can still press "Check".
+ */
+export function UpdateSettingsStatus({ manualOnly = false }: { manualOnly?: boolean }) {
   const { t } = useTranslation();
   const status = useUpdateStore((s) => s.status);
   const download = useDownload();
   const notes = useNotes(status);
   const [checking, setChecking] = useState(false);
-  if (!status?.checkedAtMs || !status.latest) return null;
+  const known = Boolean(status?.checkedAtMs && status.latest);
+  if (!known && !manualOnly) return null;
 
   const check = async () => {
     setChecking(true);
@@ -95,14 +99,16 @@ export function UpdateSettingsStatus() {
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-medium">{t("update.title")}</p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-          {status.available
-            ? t("update.newer", { latest: status.latest, current: status.current })
-            : t("update.upToDate", { version: status.current })}
+          {!status || !known
+            ? t("update.notChecked")
+            : status.available
+              ? t("update.newer", { latest: status.latest, current: status.current })
+              : t("update.upToDate", { version: status.current })}
         </p>
-        {status.available && notes && <p className="mt-1 text-[12.5px] leading-relaxed whitespace-pre-line text-muted">{notes}</p>}
+        {status?.available && notes && <p className="mt-1 text-[12.5px] leading-relaxed whitespace-pre-line text-muted">{notes}</p>}
       </div>
       <div className="flex gap-2">
-        {status.available && (
+        {status?.available && (
           <Button size="sm" onClick={() => void download()}>
             <ArrowDownToLine />
             {t("update.download")}

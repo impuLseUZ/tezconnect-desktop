@@ -61,6 +61,8 @@ export interface Settings {
   allowControl: boolean;
   /** Viewer on a Mac: Cmd acts as Ctrl on the remote computer. */
   macCmdAsCtrl: boolean;
+  /** Ask tezconnect.uz for a newer version on its own (at start, then once a day). */
+  checkUpdates: boolean;
 }
 
 export type ServerState = "connecting" | "online" | "retrying" | "stopped";
@@ -111,6 +113,8 @@ export interface AppInfo {
   activeLogDir: string;
   configuredLogDir: string;
   defaultLogDir: string;
+  /** Installed from the Microsoft Store: the Store delivers updates. */
+  packaged: boolean;
 }
 
 /** The end of the current log file (`read_log`). */

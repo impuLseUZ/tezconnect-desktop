@@ -72,6 +72,9 @@ pub struct Settings {
     pub allow_control: bool,
     /// Viewer on a Mac: Cmd acts as Ctrl on the remote computer (Cmd+C → Ctrl+C).
     pub mac_cmd_as_ctrl: bool,
+    /// Ask tezconnect.uz for a newer version on its own (at start, then once a day).
+    /// When off, the program asks only when the person presses "Check".
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -91,6 +94,7 @@ impl Default for Settings {
             allow_incoming: true,
             allow_control: true,
             mac_cmd_as_ctrl: true,
+            check_updates: true,
         }
     }
 }
@@ -239,6 +243,7 @@ mod tests {
         assert_eq!(s.max_fps, 60);
         assert!(s.close_to_tray);
         assert!(s.allow_incoming);
+        assert!(s.check_updates);
     }
 
     #[test]

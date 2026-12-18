@@ -23,6 +23,8 @@ pub struct AppInfo {
     /// Log directory that will be used after restart (may differ if changed in settings).
     pub configured_log_dir: String,
     pub default_log_dir: String,
+    /// Installed from the Microsoft Store: the Store delivers updates.
+    pub packaged: bool,
 }
 
 #[tauri::command]
@@ -44,6 +46,7 @@ pub fn get_app_info(app: AppHandle, state: State<'_, AppState>) -> AppResult<App
             .display()
             .to_string(),
         default_log_dir: state.paths.default_log_dir.display().to_string(),
+        packaged: crate::app::package::is_packaged(),
     })
 }
 

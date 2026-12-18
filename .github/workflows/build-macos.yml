@@ -63,6 +63,12 @@ jobs:
       - name: Build the app and the .dmg
         run: npx tauri build --target "$TARGET"
 
+      - name: Check the app signature
+        run: |
+          app="src-tauri/target/$TARGET/release/bundle/macos/Tez Connect.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Signature=|Identifier="
+
       - name: Upload the .dmg
         uses: actions/upload-artifact@v4
         with:

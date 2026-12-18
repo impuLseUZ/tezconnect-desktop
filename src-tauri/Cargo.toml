@@ -1,6 +1,6 @@
 [package]
 name = "nexdesk"
-version = "0.2.0"
+version = "0.2.1"
 description = "Tez Connect — remote desktop client"
 authors = ["Tez Connect"]
 edition = "2024"
