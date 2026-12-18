@@ -211,11 +211,15 @@ pub fn spawn(app: AppHandle) {
         };
         let mut wait = FIRST_CHECK;
         loop {
-            tokio::select! {
-                _ = tokio::time::sleep(wait) => {}
-                _ = service.check_now.notified() => {}
-            }
+            let asked = tokio::select! {
+                _ = tokio::time::sleep(wait) => false,
+                _ = service.check_now.notified() => true,
+            };
             wait = CHECK_EVERY;
+            // With automatic checks off, the site is asked only when the person presses "Check".
+            if !asked && !automatic_checks_on(&app) {
+                continue;
+            }
             match fetch(&http).await.and_then(|bytes| {
                 evaluate(&bytes, crate::input::APP_VERSION, now_ms())
             }) {
@@ -247,6 +251,11 @@ pub fn spawn(app: AppHandle) {
             }
         }
     });
+}
+
+fn automatic_checks_on(app: &AppHandle) -> bool {
+    let state = app.state::<crate::state::AppState>();
+    crate::utils::sync::read(&state.settings).is_ok_and(|s| s.check_updates)
 }
 
 async fn fetch(http: &reqwest::Client) -> Result<Vec<u8>, String> {

@@ -21,6 +21,11 @@ The program reads `https://tezconnect.uz/download/latest.json` to learn about ne
 the program version and the platform in its User-Agent, nothing else. Copies installed from the Microsoft Store do
 not make this request.
 
+This check runs at start and once a day. Turn it off in Settings → About → "Check for updates automatically";
+then the program asks only when you press "Check".
+
+The installer shows this summary before it installs anything (`src-tauri/installer/NOTICE.txt`).
+
 ## Kept on this computer
 
 Settings, connection history and logs stay on the computer (see the paths in [README.md](README.md)). Logs do not

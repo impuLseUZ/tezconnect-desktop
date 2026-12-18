@@ -1,0 +1,36 @@
+Tez Connect - remote desktop
+https://tezconnect.uz  |  https://github.com/impuLseUZ/tezconnect-desktop
+
+LICENSE
+Tez Connect is free software under the GNU General Public License, version 3 or
+later. You may use, study, share and change it. The source code and the full
+license text are in the repository above.
+
+WHAT THE PROGRAM SENDS
+To the Tez Connect server (go.tezconnect.uz), so others can find this computer
+by its ID and connect with your consent:
+  - the computer name, Windows version, Tez Connect version;
+  - online status and whether incoming connections are allowed;
+  - connection set-up data (network addresses and ports) and session records.
+The server never receives the screen picture, mouse and keyboard input or files:
+they go directly between the two computers, encrypted, or through an encrypted
+relay that cannot read them.
+
+To the website (tezconnect.uz), to learn about new versions: the program version
+and platform, at start and once a day. Turn this off in
+Settings -> About -> "Check for updates automatically".
+
+Settings, connection history and logs stay on this computer.
+Full privacy policy: https://github.com/impuLseUZ/tezconnect-desktop/blob/main/PRIVACY.md
+
+WHAT THE INSTALLER CHANGES
+It installs the program for the current user, adds program shortcuts and
+installs Microsoft Edge WebView2 if it is missing. Windows Firewall may ask
+whether to allow Tez Connect on your networks. Starting at sign-in is off until
+you turn it on in Settings.
+
+UNINSTALL
+Windows Settings -> Apps -> Installed apps -> Tez Connect -> Uninstall.
+
+CODE SIGNING POLICY
+https://github.com/impuLseUZ/tezconnect-desktop/blob/main/CODE_SIGNING_POLICY.md

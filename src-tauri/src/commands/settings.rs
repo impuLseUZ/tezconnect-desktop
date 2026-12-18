@@ -66,6 +66,12 @@ pub fn update_settings(
             server.reconnect();
         }
     }
+    if new.check_updates
+        && !old.check_updates
+        && let Some(updates) = app.try_state::<crate::update::UpdateService>()
+    {
+        updates.check_now();
+    }
     if new.allow_incoming != old.allow_incoming
         && let Some(server) = app.try_state::<ServerService>()
     {
