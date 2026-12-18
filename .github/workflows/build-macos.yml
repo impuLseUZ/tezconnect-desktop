@@ -1,0 +1,72 @@
+# Builds Tez Connect for macOS on GitHub's Mac runners: checks that the code compiles
+# and its unit tests pass there, and publishes the unsigned .dmg as a build artifact.
+# See docs/MACOS.md.
+name: Build macOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      universal:
+        description: "One .dmg for Apple Silicon and Intel (takes about twice as long)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    # Apple Silicon.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ inputs.universal && 'universal-apple-darwin' || 'aarch64-apple-darwin' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Frontend tests
+        run: npx vitest run
+
+      - name: Rust unit tests
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build the app and the .dmg
+        run: npx tauri build --target "$TARGET"
+
+      - name: Upload the .dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: tez-connect-macos-${{ env.TARGET }}-${{ github.sha }}
+          path: src-tauri/target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14

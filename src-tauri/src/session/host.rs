@@ -1,0 +1,983 @@
+//! Host side of a session: someone asks to view this screen.
+//!
+//! Order of events (nothing is captured before the person here accepts):
+//! request (LAN `hello` or the server's `session.incoming`) → approval (30 s) → accept →
+//! (server: ICE servers, public address via STUN) → WebRTC offer/answer → ICE + DTLS
+//! connected → capture + encoding start → frames stream until either side ends.
+
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, UserAttentionType};
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::time::Instant;
+use uuid::Uuid;
+
+use super::{
+    HostStats, Incoming, PeerInfo, Phase, Role, SessionCommand, SessionEnd, SessionManager,
+    local_name, next,
+};
+use crate::app::approval::{self, ApprovalWindowGuard};
+use crate::app::window;
+use crate::encoder::{EncodedFrame, MAX_BITRATE_BPS, target_bitrate};
+use crate::media::{
+    self, EndReason, MediaSink, PipelineConfig, PipelineHandle, PipelineStats, StreamInfo,
+};
+use crate::network::status::NetworkStatus;
+use crate::server::ServerService;
+use crate::server::api::IceServerList;
+use crate::server::protocol::{IceCandidate, IceServer};
+use crate::server::sessions::IncomingRequest;
+use crate::signaling::protocol::sanitize_name;
+use crate::signaling::{
+    ByeReason, PROTOCOL_VERSION, RejectReason, SignalMessage, SignalingChannel,
+};
+use crate::state::AppState;
+use crate::storage::settings::VideoQuality;
+use crate::utils::sync;
+use crate::utils::time::now_ms;
+use super::control::Control;
+use super::summary::SummaryWindow;
+use crate::input::{HostMessage, Rect};
+use crate::webrtc::{BitrateController, HostPeer, NetStats, PeerEvent, PeerOptions};
+
+const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the approval request waits for the person at this computer.
+pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(30);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
+/// Server: how long the host waits for its ICE servers after accepting.
+const ICE_SERVERS_TIMEOUT: Duration = Duration::from_secs(10);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// Server sessions: one connection attempt (answer → ICE connected) before a restart.
+const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(13);
+/// The server ends sessions without `session.connected` 45 s after acceptance; the
+/// host stays inside that with a margin.
+const NEGOTIATION_BUDGET: Duration = Duration::from_secs(43);
+/// ICE restarts after a failed attempt or a lost connection.
+const MAX_RESTARTS: u32 = 2;
+/// A restart before the first connection needs at least this much of the budget left.
+const RESTART_MIN_LEFT: Duration = Duration::from_secs(8);
+/// How long the viewer may take to answer a restart offer.
+const RESTART_ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
+/// The host renews TURN credentials a little after the viewer, so the viewer already
+/// has its new list when the restart offer arrives.
+const HOST_RENEW_DELAY: Duration = Duration::from_secs(30);
+const RENEW_RETRY: Duration = Duration::from_secs(60);
+/// How long a lost ICE path may take to come back before the session ends.
+const RECONNECT_GRACE: Duration = Duration::from_secs(10);
+/// Starting point for bandwidth estimation and the encoder.
+const INITIAL_BITRATE: u32 = 3_000_000;
+const MEDIA_QUEUE: usize = 6;
+
+/// Handles one incoming LAN signaling connection from start to finish.
+pub async fn handle_incoming(app: AppHandle, mut channel: SignalingChannel) {
+    let Some(address) = channel.peer() else {
+        return;
+    };
+    let (protocol, remote_id, name, target_id) =
+        match tokio::time::timeout(HELLO_TIMEOUT, channel.recv()).await {
+            Ok(Some(SignalMessage::Hello {
+                protocol,
+                remote_id,
+                name,
+                target_id,
+                ..
+            })) => (protocol, remote_id, name, target_id),
+            Ok(None) => return,
+            Ok(Some(_)) | Err(_) => {
+                tracing::warn!(%address, "incoming connection did not introduce itself");
+                reject(channel, RejectReason::BadRequest).await;
+                return;
+            }
+        };
+
+    let state = app.state::<AppState>();
+    let own_id = state.remote_id();
+    if protocol != PROTOCOL_VERSION {
+        tracing::info!(%address, protocol, "incompatible protocol version");
+        reject(channel, RejectReason::Incompatible).await;
+        return;
+    }
+    if target_id.is_some_and(|t| t != own_id) {
+        reject(channel, RejectReason::WrongId).await;
+        return;
+    }
+    if remote_id == own_id {
+        tracing::warn!(%address, "a peer used this device's own ID");
+        reject(channel, RejectReason::BadRequest).await;
+        return;
+    }
+
+    let peer = PeerInfo {
+        remote_id: Some(remote_id),
+        name: sanitize_name(&name),
+        address: Some(address.ip().to_string()),
+    };
+    host(app, channel, peer, APPROVAL_TIMEOUT).await;
+}
+
+/// Handles a request that arrived through the Tez Connect server.
+pub async fn handle_server_incoming(app: AppHandle, request: IncomingRequest) {
+    let IncomingRequest {
+        channel,
+        remote_id,
+        name,
+        accept_timeout,
+    } = request;
+    tracing::info!(peer = ?remote_id, "connection request through the server");
+    let peer = PeerInfo {
+        remote_id,
+        name,
+        address: None,
+    };
+    host(app, channel, peer, accept_timeout).await;
+}
+
+/// Asks the person here, then shares the screen if they accept.
+async fn host(app: AppHandle, channel: SignalingChannel, peer: PeerInfo, approval: Duration) {
+    if !crate::app::CAN_HOST {
+        tracing::info!("rejecting request: this platform cannot share its screen yet");
+        reject(channel, RejectReason::Disabled).await;
+        return;
+    }
+    if !allows_incoming(&app) {
+        tracing::info!("rejecting request: incoming connections are turned off");
+        reject(channel, RejectReason::Disabled).await;
+        return;
+    }
+    let manager = app.state::<SessionManager>();
+    let (tx, mut commands) = mpsc::unbounded_channel();
+    let id = match manager.begin(Role::Host, Phase::AwaitingApproval, peer, tx) {
+        Ok(Some(snapshot)) => snapshot.id,
+        Ok(None) => {
+            tracing::info!("rejecting request: another session is in progress");
+            reject(channel, RejectReason::Busy).await;
+            return;
+        }
+        Err(e) => {
+            tracing::error!("cannot register the incoming session: {e}");
+            reject(channel, RejectReason::Busy).await;
+            return;
+        }
+    };
+    let via_server = channel.via_server();
+    let deadline_ms = now_ms() + approval.as_millis() as i64;
+    manager.update(id, |s| {
+        s.decision_deadline_ms = Some(deadline_ms);
+        s.via_server = via_server;
+    });
+    if approval::open(&app, crate::app::texts::current(&app).request_window) {
+        manager.update(id, |s| s.approval_in_window = true);
+    } else {
+        attract_attention(&app);
+    }
+
+    let end = run(&app, id, channel, &mut commands, approval).await;
+    manager.finish(id, end);
+}
+
+fn allows_incoming(app: &AppHandle) -> bool {
+    sync::read(&app.state::<AppState>().settings)
+        .map(|s| s.allow_incoming)
+        .unwrap_or(true)
+}
+
+async fn reject(channel: SignalingChannel, reason: RejectReason) {
+    channel.close_with(SignalMessage::Reject { reason }).await;
+}
+
+fn attract_attention(app: &AppHandle) {
+    window::show_main(app);
+    if let Some(w) = app.get_webview_window(window::MAIN_WINDOW)
+        && let Err(e) = w.request_user_attention(Some(UserAttentionType::Critical))
+    {
+        tracing::debug!("cannot flash the window: {e}");
+    }
+}
+
+async fn run(
+    app: &AppHandle,
+    id: Uuid,
+    mut channel: SignalingChannel,
+    commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+    approval: Duration,
+) -> SessionEnd {
+    // 1. Approval by the person at this computer. The request window closes when this
+    // step ends, whichever way.
+    let approval_window = ApprovalWindowGuard::new(app);
+    let deadline = Instant::now() + approval;
+    let allow_control = loop {
+        match next(&mut channel, commands, deadline).await {
+            Incoming::Command(Some(SessionCommand::Respond {
+                accept: true,
+                allow_control,
+            })) => break allow_control,
+            Incoming::Command(
+                Some(SessionCommand::Respond { accept: false, .. } | SessionCommand::End) | None,
+            ) => {
+                reject(channel, RejectReason::Declined).await;
+                return SessionEnd::Declined;
+            }
+            Incoming::Command(Some(_)) => {}
+            Incoming::Signal(None | Some(SignalMessage::Bye { .. })) => {
+                return SessionEnd::Cancelled;
+            }
+            // The server ended the request (e.g. its own accept timeout).
+            Incoming::Signal(Some(SignalMessage::Reject { reason })) => {
+                return SessionEnd::from_reject(reason);
+            }
+            Incoming::Signal(Some(SignalMessage::Ended(end))) => return end,
+            Incoming::Signal(Some(other)) => {
+                tracing::debug!(kind = other.kind(), "ignoring message before approval");
+            }
+            Incoming::Deadline => {
+                reject(channel, RejectReason::Timeout).await;
+                return SessionEnd::Timeout;
+            }
+        }
+    };
+
+    drop(approval_window);
+    let manager = app.state::<SessionManager>();
+    manager.update(id, |s| {
+        s.phase = Phase::Negotiating;
+        s.decision_deadline_ms = None;
+        s.control_allowed = allow_control;
+        s.approval_in_window = false;
+    });
+    let state = app.state::<AppState>();
+    let accept = SignalMessage::Accept {
+        remote_id: state.remote_id(),
+        name: local_name(&state),
+    };
+    if channel.send(accept).await.is_err() {
+        return SessionEnd::Cancelled;
+    }
+    let accepted_at = Instant::now();
+
+    // 2. Through the server: wait for this side's STUN/TURN servers.
+    let ice = if channel.via_server() {
+        match ice_servers(&mut channel, commands).await {
+            Ok(ice) => ice,
+            Err(end) => return end,
+        }
+    } else {
+        Vec::new()
+    };
+
+    // 3. WebRTC and media.
+    stream(app, id, channel, commands, &ice, accepted_at, allow_control).await
+}
+
+/// Server: the reply to `session.accept` carries this device's ICE servers.
+async fn ice_servers(
+    channel: &mut SignalingChannel,
+    commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+) -> Result<Vec<IceServer>, SessionEnd> {
+    let deadline = Instant::now() + ICE_SERVERS_TIMEOUT;
+    loop {
+        match next(channel, commands, deadline).await {
+            Incoming::Signal(Some(SignalMessage::IceServers(ice))) => return Ok(ice),
+            Incoming::Signal(Some(SignalMessage::Ended(end))) => return Err(end),
+            Incoming::Signal(Some(SignalMessage::Bye { .. })) => {
+                return Err(SessionEnd::RemoteEnded);
+            }
+            Incoming::Signal(None) => return Err(SessionEnd::ConnectionLost),
+            Incoming::Signal(Some(other)) => {
+                tracing::debug!(kind = other.kind(), "ignoring message before the ICE servers");
+            }
+            Incoming::Command(Some(SessionCommand::End) | None) => {
+                bye(channel, ByeReason::Ended).await;
+                return Err(SessionEnd::LocalEnded);
+            }
+            Incoming::Command(Some(_)) => {}
+            Incoming::Deadline => {
+                tracing::warn!("the server did not send the ICE servers; offering local addresses only");
+                return Ok(Vec::new());
+            }
+        }
+    }
+}
+
+async fn bye(channel: &SignalingChannel, reason: ByeReason) {
+    let _ = channel.send(SignalMessage::Bye { reason }).await;
+}
+
+/// Messages from the capture pipeline thread to the session task.
+enum MediaMsg {
+    Stream(StreamInfo),
+    Frame(EncodedFrame),
+    Stats(PipelineStats),
+    Ended(EndReason),
+}
+
+/// Pipeline output → session task. Never blocks the pipeline on frames: if the
+/// session falls behind, frames are dropped up to the next keyframe.
+struct SessionSink {
+    tx: mpsc::Sender<MediaMsg>,
+    skipping: bool,
+    want_keyframe: Arc<AtomicBool>,
+}
+
+impl MediaSink for SessionSink {
+    fn on_stream(&mut self, info: &StreamInfo) -> bool {
+        self.tx
+            .blocking_send(MediaMsg::Stream(info.clone()))
+            .is_ok()
+    }
+
+    fn on_frame(&mut self, frame: &EncodedFrame) -> bool {
+        if self.skipping && !frame.keyframe {
+            return true;
+        }
+        match self.tx.try_send(MediaMsg::Frame(frame.clone())) {
+            Ok(()) => {
+                self.skipping = false;
+                true
+            }
+            Err(TrySendError::Full(_)) => {
+                // A dropped frame breaks the references of the following ones.
+                self.skipping = true;
+                self.want_keyframe.store(true, Ordering::Relaxed);
+                true
+            }
+            Err(TrySendError::Closed(_)) => false,
+        }
+    }
+
+    fn on_stats(&mut self, stats: &PipelineStats) {
+        let _ = self.tx.try_send(MediaMsg::Stats(stats.clone()));
+    }
+
+    fn on_ended(&mut self, reason: &EndReason) {
+        let _ = self.tx.blocking_send(MediaMsg::Ended(reason.clone()));
+    }
+}
+
+/// Mutable state of a streaming session.
+struct Streaming {
+    app: AppHandle,
+    id: Uuid,
+    peer: HostPeer,
+    config: PipelineConfig,
+    pipeline: Option<PipelineHandle>,
+    media_tx: Option<mpsc::Sender<MediaMsg>>,
+    want_keyframe: Arc<AtomicBool>,
+    controller: BitrateController,
+    stream: Option<StreamInfo>,
+    net: NetStats,
+    /// Ends the session at this time unless something happens first (server sessions
+    /// may restart ICE instead).
+    deadline: Option<(Instant, SessionEnd)>,
+    /// Signaling to send after the current step: trickled candidates, offers.
+    outbox: Vec<SignalMessage>,
+    via_server: bool,
+    /// Mouse and keyboard from the viewer.
+    control: Control,
+    /// Per-minute log line of how the sharing goes.
+    summary: SummaryWindow,
+}
+
+impl Streaming {
+    fn on_events(&mut self, events: Vec<PeerEvent>) -> Option<SessionEnd> {
+        for event in events {
+            match event {
+                PeerEvent::Connected => {
+                    if let Some(end) = self.start_pipeline() {
+                        return Some(end);
+                    }
+                }
+                PeerEvent::Disconnected => {
+                    self.control.release_all("the connection was interrupted");
+                    self.deadline =
+                        Some((Instant::now() + RECONNECT_GRACE, SessionEnd::ConnectionLost));
+                }
+                PeerEvent::Reconnected => self.deadline = None,
+                PeerEvent::KeyframeRequest => {
+                    if let Some(p) = &self.pipeline {
+                        p.request_keyframe();
+                    }
+                }
+                PeerEvent::Estimate(bps) => {
+                    if let Some(bitrate) =
+                        self.controller.on_estimate(bps, std::time::Instant::now())
+                        && let Some(p) = &self.pipeline
+                    {
+                        tracing::debug!(estimate = bps, bitrate, "encoder bitrate adapted");
+                        p.set_bitrate(bitrate);
+                    }
+                }
+                PeerEvent::Stats(stats) => self.net = stats,
+                PeerEvent::LocalCandidate(c) => {
+                    if self.via_server {
+                        tracing::info!(kind = c.kind, candidate = %c.candidate, "local candidate sent");
+                        self.outbox.push(SignalMessage::Candidate(IceCandidate {
+                            candidate: c.candidate,
+                            sdp_mid: Some(c.mid),
+                            sdp_m_line_index: Some(0),
+                            username_fragment: Some(c.ufrag),
+                        }));
+                    }
+                }
+                PeerEvent::GatheringComplete => {
+                    if self.via_server {
+                        self.outbox.push(SignalMessage::CandidatesDone);
+                    }
+                }
+                PeerEvent::InputOpen => {
+                    if let Some(end) = self
+                        .send_to_viewer(&HostMessage::hello())
+                        .or_else(|| self.send_control_state())
+                    {
+                        return Some(end);
+                    }
+                }
+                PeerEvent::Input(data) => {
+                    let active = self.pipeline.is_some();
+                    let reply = self.control.on_message(&data, active);
+                    if let Some(hello) = reply.hello {
+                        tracing::info!(app = %hello.app, features = ?hello.features, "viewer version");
+                        self.app
+                            .state::<SessionManager>()
+                            .update(self.id, |s| s.peer_app_version = Some(hello.app));
+                    }
+                    if reply.notify_refused
+                        && let Some(end) = self.send_to_viewer(&HostMessage::InputRefused)
+                    {
+                        return Some(end);
+                    }
+                }
+                PeerEvent::InputClosed => self.control.release_all("the input channel closed"),
+                PeerEvent::Closed => return Some(SessionEnd::RemoteEnded),
+            }
+        }
+        None
+    }
+
+    /// The person here allowed or withdrew mouse and keyboard control.
+    fn set_control(&mut self, allowed: bool) -> Option<SessionEnd> {
+        if self.control.allowed == allowed {
+            return None;
+        }
+        self.control.allowed = allowed;
+        if !allowed {
+            self.control.release_all("control was withdrawn");
+        }
+        self.app
+            .state::<SessionManager>()
+            .update(self.id, |s| s.control_allowed = allowed);
+        self.send_control_state()
+    }
+
+    /// Tells the viewer whether it may control this computer.
+    fn send_control_state(&mut self) -> Option<SessionEnd> {
+        self.send_to_viewer(&HostMessage::Control { allowed: self.control.allowed })
+    }
+
+    fn send_to_viewer(&mut self, message: &HostMessage) -> Option<SessionEnd> {
+        match self.peer.send_input_message(&message.to_json()) {
+            Ok((sent, events)) => {
+                if !sent {
+                    tracing::debug!(?message, "not sent: the input channel is not ready");
+                }
+                self.on_events(events)
+            }
+            Err(e) => {
+                tracing::debug!(?message, "not sent: {e}");
+                None
+            }
+        }
+    }
+
+    fn start_pipeline(&mut self) -> Option<SessionEnd> {
+        let tx = self.media_tx.take()?;
+        let sink = SessionSink {
+            tx,
+            skipping: false,
+            want_keyframe: Arc::clone(&self.want_keyframe),
+        };
+        match media::start(self.config.clone(), sink) {
+            Ok(handle) => {
+                tracing::info!("viewer connected; screen capture started");
+                self.pipeline = Some(handle);
+                self.deadline = None;
+                let manager = self.app.state::<SessionManager>();
+                manager.update(self.id, |s| {
+                    s.phase = Phase::Active;
+                    s.connected_at_ms = Some(now_ms());
+                });
+                None
+            }
+            Err(e) => Some(SessionEnd::error(e.to_string())),
+        }
+    }
+
+    fn on_media(&mut self, msg: MediaMsg) -> Option<SessionEnd> {
+        match msg {
+            MediaMsg::Frame(frame) => match self.peer.write_frame(frame) {
+                Ok(events) => self.on_events(events),
+                Err(e) => {
+                    tracing::debug!("frame not sent: {e}");
+                    None
+                }
+            },
+            MediaMsg::Stream(info) => {
+                // `Auto` lets the network decide up to the "quality" level.
+                let quality = match self.config.quality {
+                    VideoQuality::Auto => VideoQuality::Quality,
+                    q => q,
+                };
+                let ceiling = target_bitrate(info.width, info.height, info.fps, quality);
+                self.controller.set_ceiling(ceiling);
+                if let Err(e) = self.peer.set_desired_bitrate(ceiling) {
+                    tracing::debug!("cannot update the desired bitrate: {e}");
+                }
+                // A rebuilt encoder starts from its default bitrate; restore the adapted one.
+                if let Some(p) = &self.pipeline {
+                    p.set_bitrate(self.controller.current());
+                }
+                tracing::info!(
+                    width = info.width,
+                    height = info.height,
+                    ceiling,
+                    "sharing stream configured"
+                );
+                let m = &info.monitor;
+                self.control.state.set_monitor(Rect { x: m.x, y: m.y, width: m.width, height: m.height });
+                self.stream = Some(info);
+                None
+            }
+            MediaMsg::Stats(stats) => {
+                self.publish_stats(&stats);
+                if let Some(m) = self.summary.add(&stats, &self.net) {
+                    tracing::info!(
+                        fps_avg = format_args!("{:.1}", m.fps_avg),
+                        fps_min = format_args!("{:.0}", m.fps_min),
+                        bitrate_kbps = m.bitrate_kbps_avg,
+                        encode_ms_max = format_args!("{:.0}", m.latency_ms_max),
+                        cpu_avg = format_args!("{:.1}", m.cpu_avg),
+                        cpu_max = format_args!("{:.1}", m.cpu_max),
+                        memory_mb = m.memory_mb,
+                        rtt_ms = ?m.rtt_ms_avg.map(|r| r.round()),
+                        loss_max = ?m.loss_percent_max,
+                        path = ?self.net.path,
+                        "sharing: last minute"
+                    );
+                }
+                None
+            }
+            MediaMsg::Ended(reason) => Some(match reason {
+                EndReason::MonitorDisconnected => SessionEnd::DisplayDisconnected,
+                EndReason::Error(message) => SessionEnd::error(message),
+                EndReason::Stopped | EndReason::SinkClosed => SessionEnd::LocalEnded,
+            }),
+        }
+    }
+
+    fn publish_stats(&self, stats: &PipelineStats) {
+        let (encoder, hardware) = self
+            .stream
+            .as_ref()
+            .map(|s| (s.encoder.name.clone(), s.encoder.hardware))
+            .unwrap_or_default();
+        let manager = self.app.state::<SessionManager>();
+        manager.emit_host_stats(&HostStats {
+            session_id: self.id,
+            fps: stats.encode_fps,
+            bitrate_kbps: stats.bitrate_kbps,
+            target_kbps: self.controller.current() / 1000,
+            estimate_kbps: self.net.estimate_bps.map(|b| (b / 1000) as u32),
+            rtt_ms: self.net.rtt_ms,
+            loss_percent: self.net.loss_percent,
+            width: stats.width,
+            height: stats.height,
+            encoder,
+            hardware,
+            cpu_percent: stats.cpu_percent,
+            path: self.net.path.clone(),
+        });
+    }
+}
+
+async fn stream(
+    app: &AppHandle,
+    id: Uuid,
+    mut channel: SignalingChannel,
+    commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+    ice: &[IceServer],
+    accepted_at: Instant,
+    allow_control: bool,
+) -> SessionEnd {
+    let via_server = channel.via_server();
+    let lan_ips: Vec<IpAddr> = NetworkStatus::detect()
+        .lan_addresses
+        .iter()
+        .filter_map(|a| a.parse().ok())
+        .collect();
+    let options = PeerOptions {
+        relay_only: via_server && super::env_flag(super::HOST_RELAY_ONLY_ENV),
+    };
+    if via_server {
+        tracing::info!(
+            ice_servers = ?ice,
+            "ICE servers for this session"
+        );
+    }
+    let (mut peer, offer, mut inputs) =
+        match HostPeer::new(&lan_ips, INITIAL_BITRATE, options).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("cannot create the WebRTC peer: {e}");
+                channel
+                    .close_with(SignalMessage::Bye {
+                        reason: ByeReason::Error,
+                    })
+                    .await;
+                return SessionEnd::error(e.to_string());
+            }
+        };
+    if via_server {
+        peer.start_gathering(ice);
+    }
+    // The verification code is derived from the first offer (an ICE restart keeps the
+    // same DTLS certificate, so the code stays the same).
+    let first_offer = offer.clone();
+    if channel
+        .send(SignalMessage::Offer { sdp: offer })
+        .await
+        .is_err()
+    {
+        return SessionEnd::ConnectionLost;
+    }
+
+    let config = match sync::read(&app.state::<AppState>().settings) {
+        Ok(s) => PipelineConfig {
+            monitor_id: None,
+            fps: s.max_fps,
+            quality: s.video_quality,
+        },
+        Err(e) => return SessionEnd::error(e.to_string()),
+    };
+    let (media_tx, mut media_rx) = mpsc::channel::<MediaMsg>(MEDIA_QUEUE);
+    let mut s = Streaming {
+        app: app.clone(),
+        id,
+        peer,
+        config,
+        pipeline: None,
+        media_tx: Some(media_tx),
+        want_keyframe: Arc::new(AtomicBool::new(false)),
+        controller: BitrateController::new(INITIAL_BITRATE, MAX_BITRATE_BPS),
+        stream: None,
+        net: NetStats::default(),
+        deadline: Some((
+            Instant::now() + ANSWER_TIMEOUT,
+            SessionEnd::ViewerNoResponse,
+        )),
+        outbox: Vec::new(),
+        via_server,
+        control: Control::new(allow_control),
+        summary: SummaryWindow::default(),
+    };
+    let mut answered = false;
+    // Viewer candidates that arrived before its answer (server only).
+    let mut early_candidates: Vec<String> = Vec::new();
+    // The end was decided by the other side or the server: nothing to tell them.
+    let mut ended_remotely = false;
+    let far_future = Duration::from_secs(24 * 3600);
+    let negotiation_end = accepted_at + NEGOTIATION_BUDGET;
+    let mut restarts_left = if via_server { MAX_RESTARTS } else { 0 };
+    // TURN credential renewal (server only).
+    let server_session = channel.server_session().map(str::to_string);
+    let mut renew_at = renewal_time(ice, HOST_RENEW_DELAY);
+    let mut renewal: Option<tokio::task::JoinHandle<Result<IceServerList, String>>> = None;
+
+    let end = loop {
+        if s.want_keyframe.swap(false, Ordering::Relaxed)
+            && let Some(p) = &s.pipeline
+        {
+            p.request_keyframe();
+        }
+        if !flush(&channel, &mut s.outbox).await {
+            ended_remotely = true;
+            break SessionEnd::ConnectionLost;
+        }
+        let peer_deadline = Instant::from_std(s.peer.deadline());
+        let has_deadline = s.deadline.is_some();
+        let phase_deadline = s
+            .deadline
+            .as_ref()
+            .map(|(t, _)| *t)
+            .unwrap_or_else(|| Instant::now() + far_future);
+        let renew_due = renew_at.unwrap_or_else(|| Instant::now() + far_future);
+        let can_renew = renew_at.is_some() && renewal.is_none() && server_session.is_some();
+
+        let outcome = tokio::select! {
+            biased;
+            command = commands.recv() => match command {
+                Some(SessionCommand::End) | None => Some(SessionEnd::LocalEnded),
+                Some(SessionCommand::SetControl(allowed)) => s.set_control(allowed),
+                Some(_) => None,
+            },
+            message = channel.recv() => match message {
+                Some(SignalMessage::Answer { sdp }) if !answered => {
+                    answered = true;
+                    let candidates = candidate_summary(&sdp);
+                    tracing::info!(count = candidates.len(), ?candidates, "viewer answer received");
+                    publish_verification_code(app, id, &first_offer, &sdp);
+                    let now = Instant::now();
+                    s.deadline = Some(if s.pipeline.is_some() {
+                        // A restart of a session that was already connected.
+                        (now + ATTEMPT_TIMEOUT, SessionEnd::ConnectionLost)
+                    } else if via_server {
+                        ((now + ATTEMPT_TIMEOUT).min(negotiation_end), SessionEnd::NoDirectPath)
+                    } else {
+                        (now + CONNECT_TIMEOUT, SessionEnd::NoDirectPath)
+                    });
+                    match s.peer.accept_answer(&sdp) {
+                        Ok(events) => s.on_events(events).or_else(|| {
+                            add_candidates(&mut s, early_candidates.drain(..))
+                        }),
+                        Err(e) => Some(SessionEnd::error(e.to_string())),
+                    }
+                }
+                Some(SignalMessage::Candidate(c)) => {
+                    tracing::info!(candidate = ?candidate_summary(&c.candidate), answered, "viewer candidate received");
+                    if answered {
+                        add_candidates(&mut s, std::iter::once(c.candidate))
+                    } else {
+                        early_candidates.push(c.candidate);
+                        None
+                    }
+                }
+                Some(SignalMessage::CandidatesDone) => {
+                    tracing::info!("the viewer finished gathering candidates");
+                    None
+                }
+                Some(SignalMessage::Bye { .. }) => {
+                    ended_remotely = true;
+                    Some(SessionEnd::RemoteEnded)
+                }
+                Some(SignalMessage::Ended(end)) => {
+                    ended_remotely = true;
+                    Some(end)
+                }
+                None => {
+                    ended_remotely = true;
+                    Some(SessionEnd::ConnectionLost)
+                }
+                Some(other) => {
+                    tracing::debug!(kind = other.kind(), "ignoring message during the session");
+                    None
+                }
+            },
+            Some(input) = inputs.recv() => match s.peer.handle_input(input) {
+                Ok(events) => s.on_events(events),
+                Err(e) => Some(SessionEnd::error(e.to_string())),
+            },
+            _ = tokio::time::sleep_until(peer_deadline) => match s.peer.handle_timeout() {
+                Ok(events) => s.on_events(events),
+                Err(e) => Some(SessionEnd::error(e.to_string())),
+            },
+            Some(msg) = media_rx.recv() => s.on_media(msg),
+            _ = tokio::time::sleep_until(phase_deadline), if has_deadline => {
+                let Some((_, end)) = s.deadline.take() else { continue };
+                let now = Instant::now();
+                let connected_before = s.pipeline.is_some();
+                let retryable = matches!(end, SessionEnd::NoDirectPath | SessionEnd::ConnectionLost);
+                let time_left = connected_before || now + RESTART_MIN_LEFT <= negotiation_end;
+                if retryable && restarts_left > 0 && time_left {
+                    restarts_left -= 1;
+                    tracing::info!(
+                        attempt = MAX_RESTARTS - restarts_left,
+                        of = MAX_RESTARTS,
+                        reason = ?end,
+                        "ICE restart"
+                    );
+                    restart(&mut s, false, &mut answered, &mut early_candidates)
+                } else {
+                    Some(end)
+                }
+            }
+            _ = tokio::time::sleep_until(renew_due), if can_renew => {
+                renew_at = None;
+                let app = app.clone();
+                let session = server_session.clone().unwrap_or_default();
+                renewal = Some(tokio::spawn(async move {
+                    app.state::<ServerService>().ice_servers(&session).await
+                }));
+                None
+            }
+            result = async {
+                match renewal.as_mut() {
+                    Some(task) => task.await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                renewal = None;
+                match result {
+                    Ok(Ok(list)) => {
+                        tracing::info!(ice_servers = ?list.ice_servers, "TURN credentials renewed");
+                        s.peer.update_ice_servers(&list.ice_servers);
+                        renew_at = renewal_time(&list.ice_servers, HOST_RENEW_DELAY);
+                        if s.peer.is_relayed() {
+                            tracing::info!("the connection runs through a relay: ICE restart with new relays");
+                            restart(&mut s, true, &mut answered, &mut early_candidates)
+                        } else {
+                            None
+                        }
+                    }
+                    Ok(Err(e)) => {
+                        tracing::warn!("cannot renew the TURN credentials: {e}");
+                        renew_at = Some(Instant::now() + RENEW_RETRY);
+                        None
+                    }
+                    Err(e) => {
+                        tracing::warn!("TURN renewal task failed: {e}");
+                        renew_at = Some(Instant::now() + RENEW_RETRY);
+                        None
+                    }
+                }
+            }
+        };
+        if let Some(end) = outcome {
+            break end;
+        }
+    };
+
+    // Teardown: let go of any held keys first, tell the viewer (if we are the ones
+    // ending), close DTLS, release the relays, stop capture.
+    s.control.release_all("the session ended");
+    s.peer.close();
+    if let Some(pipeline) = s.pipeline.take() {
+        let _ = tokio::task::spawn_blocking(move || pipeline.stop()).await;
+        tracing::info!("screen capture stopped");
+    }
+    // Every exit is reported, so the other side and the server stop at once instead of
+    // waiting for a timeout.
+    if !ended_remotely && !matches!(end, SessionEnd::RemoteEnded) {
+        let reason = match &end {
+            SessionEnd::LocalEnded => ByeReason::Ended,
+            _ => ByeReason::Error,
+        };
+        channel.close_with(SignalMessage::Bye { reason }).await;
+    }
+    end
+}
+
+/// Puts the verification code into the session snapshot (once; restarts keep it).
+pub(super) fn publish_verification_code(app: &AppHandle, id: Uuid, offer: &str, answer: &str) {
+    let Some(code) = crate::security::verification_code(offer, answer) else {
+        tracing::warn!("no verification code: the offer or the answer has no DTLS fingerprint");
+        return;
+    };
+    let manager = app.state::<SessionManager>();
+    let mut changed = false;
+    manager.update(id, |s| {
+        changed = s.verification_code.as_deref() != Some(code.as_str());
+        s.verification_code = Some(code.clone());
+    });
+    if changed {
+        tracing::info!(%code, "verification code");
+    }
+}
+
+/// Sends queued signaling. False when the channel is gone.
+async fn flush(channel: &SignalingChannel, outbox: &mut Vec<SignalMessage>) -> bool {
+    for message in std::mem::take(outbox) {
+        if channel.send(message).await.is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+/// ICE restart: a new offer (sent from the outbox) and a fresh wait for the answer.
+fn restart(
+    s: &mut Streaming,
+    fresh_relays: bool,
+    answered: &mut bool,
+    early_candidates: &mut Vec<String>,
+) -> Option<SessionEnd> {
+    match s.peer.restart(fresh_relays) {
+        Ok((offer, events)) => {
+            s.outbox.push(SignalMessage::Offer { sdp: offer });
+            *answered = false;
+            early_candidates.clear();
+            s.deadline = Some((
+                Instant::now() + RESTART_ANSWER_TIMEOUT,
+                SessionEnd::ViewerNoResponse,
+            ));
+            s.on_events(events)
+        }
+        Err(e) => Some(SessionEnd::error(e.to_string())),
+    }
+}
+
+/// When to renew TURN credentials: at 80 % of their remaining lifetime, plus `delay`.
+pub(super) fn renewal_time(ice: &[IceServer], delay: Duration) -> Option<Instant> {
+    let expiry = crate::server::protocol::credential_expiry(ice)?;
+    let now = u64::try_from(now_ms() / 1000).ok()?;
+    let ttl = expiry.checked_sub(now)?;
+    if ttl < 120 {
+        return None;
+    }
+    Some(Instant::now() + Duration::from_secs(ttl * 8 / 10) + delay)
+}
+
+/// `typ address:port` for every ICE candidate in an SDP or a single candidate line, for
+/// the log: it shows which paths the viewer offered when a connection does not come up.
+pub(super) fn candidate_summary(sdp: &str) -> Vec<String> {
+    sdp.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let body = line.strip_prefix("a=").unwrap_or(line);
+            let fields: Vec<&str> = body.strip_prefix("candidate:")?.split_whitespace().collect();
+            // foundation component transport priority address port "typ" type ...
+            let (address, port, kind) = (fields.get(4)?, fields.get(5)?, fields.get(7)?);
+            Some(format!("{kind} {address}:{port}"))
+        })
+        .collect()
+}
+
+/// Feeds trickled viewer candidates to the peer.
+fn add_candidates(s: &mut Streaming, lines: impl Iterator<Item = String>) -> Option<SessionEnd> {
+    for line in lines {
+        match s.peer.add_remote_candidate(&line) {
+            Ok(events) => {
+                if let Some(end) = s.on_events(events) {
+                    return Some(end);
+                }
+            }
+            Err(e) => return Some(SessionEnd::error(e.to_string())),
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::candidate_summary;
+
+    #[test]
+    fn candidate_summary_lists_type_and_address() {
+        let sdp = "v=0\r\n\
+            a=candidate:1 1 udp 2122260223 192.168.1.5 54400 typ host generation 0\r\n\
+            a=candidate:2 1 udp 1686052607 203.0.113.7 54400 typ srflx raddr 192.168.1.5 rport 54400\r\n\
+            a=candidate:3 1 udp 41885439 93.184.216.34 61000 typ relay raddr 203.0.113.7 rport 54400\r\n\
+            a=end-of-candidates\r\n";
+        assert_eq!(
+            candidate_summary(sdp),
+            ["host 192.168.1.5:54400", "srflx 203.0.113.7:54400", "relay 93.184.216.34:61000"]
+        );
+        // A trickled candidate arrives without the `a=` prefix.
+        assert_eq!(
+            candidate_summary("candidate:3 1 udp 41885439 93.184.216.34 61000 typ relay"),
+            ["relay 93.184.216.34:61000"]
+        );
+        assert!(candidate_summary("a=candidate:broken").is_empty());
+    }
+}

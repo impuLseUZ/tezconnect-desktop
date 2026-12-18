@@ -1,0 +1,34 @@
+# Privacy
+
+What Tez Connect sends, to whom, and why.
+
+## To the Tez Connect server (go.tezconnect.uz)
+
+| Data | Why |
+|---|---|
+| The computer name (or the name set in Settings), Windows version, Tez Connect version, platform; the server assigns a device ID and the Remote ID | Registration, so others can find this computer by its ID and see whom they connect to |
+| Online status, the "allow incoming connections" setting | So connection requests reach this computer only when it accepts them |
+| Session requests and answers, WebRTC session descriptions and network candidates (IP addresses and ports) | To set up the connection between the two computers |
+| Session start, end and connection type (direct or relay) | The session record on the server |
+
+The server does not receive the screen picture, the mouse and keyboard input or any files: these go directly
+between the two computers, encrypted (DTLS-SRTP), or through the TURN relay, which forwards the encrypted packets
+without being able to read them.
+
+## To the website (tezconnect.uz)
+
+The program reads `https://tezconnect.uz/download/latest.json` to learn about new versions. The request carries
+the program version and the platform in its User-Agent, nothing else. Copies installed from the Microsoft Store do
+not make this request.
+
+## Kept on this computer
+
+Settings, connection history and logs stay on the computer (see the paths in [README.md](README.md)). Logs do not
+contain TURN passwords or the login token. Nothing is sent to us automatically from them; a person may copy them
+from the Log page to send them to support.
+
+## The other side of a session
+
+The person you connect to, or who connects to you, sees your screen (as the host) and your computer's name and
+Remote ID. With mouse and keyboard control allowed, the viewer can use your computer until you withdraw it or
+end the session.

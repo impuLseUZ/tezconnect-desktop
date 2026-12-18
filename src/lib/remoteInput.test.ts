@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { buttonName, isLocalShortcut, pictureRect, toFraction, wheelUnits } from "@/lib/remoteInput";
+import { parseHostMessage } from "@/lib/viewerPeer";
+
+describe("pictureRect", () => {
+  it("letterboxes a wide picture in a tall element", () => {
+    // 1600x900 picture in an 800x800 element: 800x450, 175 px bars above and below.
+    expect(pictureRect({ left: 10, top: 20, width: 800, height: 800 }, 1600, 900, true)).toEqual({
+      left: 10,
+      top: 20 + 175,
+      width: 800,
+      height: 450,
+    });
+  });
+
+  it("pillarboxes a tall picture in a wide element", () => {
+    const r = pictureRect({ left: 0, top: 0, width: 1000, height: 500 }, 1000, 1000, true);
+    expect(r).toEqual({ left: 250, top: 0, width: 500, height: 500 });
+  });
+
+  it("at 100 % the picture fills the element", () => {
+    expect(pictureRect({ left: -40, top: -10, width: 2560, height: 1440 }, 2560, 1440, false)).toEqual({
+      left: -40,
+      top: -10,
+      width: 2560,
+      height: 1440,
+    });
+  });
+
+  it("is unknown before the first frame", () => {
+    expect(pictureRect({ left: 0, top: 0, width: 800, height: 600 }, 0, 0, true)).toBeNull();
+  });
+});
+
+describe("toFraction", () => {
+  const rect = { left: 100, top: 50, width: 400, height: 200 };
+  it("maps corners and centre", () => {
+    expect(toFraction(100, 50, rect)).toEqual({ x: 0, y: 0, inside: true });
+    expect(toFraction(500, 250, rect)).toEqual({ x: 1, y: 1, inside: true });
+    expect(toFraction(300, 150, rect)).toEqual({ x: 0.5, y: 0.5, inside: true });
+  });
+  it("clamps points over the black bars and says so", () => {
+    expect(toFraction(50, 400, rect)).toEqual({ x: 0, y: 1, inside: false });
+  });
+});
+
+describe("buttons, wheel and keys", () => {
+  it("names the mouse buttons", () => {
+    expect([0, 1, 2, 3, 4].map(buttonName)).toEqual(["left", "middle", "right", "back", "forward"]);
+    expect(buttonName(7)).toBeNull();
+  });
+
+  it("turns one wheel notch down into -120", () => {
+    expect(wheelUnits(100, 0)).toBe(-120); // pixels
+    expect(wheelUnits(3, 1)).toBe(-120); // lines
+    expect(wheelUnits(-200, 0)).toBe(240);
+    expect(wheelUnits(0, 0) === 0).toBe(true);
+  });
+
+  it("keeps F11 for the viewer, sends everything else", () => {
+    const k = (code: string, ctrlKey = false) => ({ code, ctrlKey, altKey: false, shiftKey: false, metaKey: false });
+    expect(isLocalShortcut(k("F11"))).toBe(true);
+    expect(isLocalShortcut(k("F11", true))).toBe(false);
+    expect(isLocalShortcut(k("KeyW", true))).toBe(false);
+    expect(isLocalShortcut(k("Escape"))).toBe(false);
+  });
+});
+
+describe("parseHostMessage", () => {
+  it("reads the host's messages and ignores anything else", () => {
+    expect(parseHostMessage('{"t":"control","allowed":true}')).toEqual({ t: "control", allowed: true });
+    expect(parseHostMessage('{"t":"control","allowed":false}')).toEqual({ t: "control", allowed: false });
+    expect(parseHostMessage('{"t":"inputRefused"}')).toEqual({ t: "inputRefused" });
+    expect(parseHostMessage('{"t":"control","allowed":"yes"}')).toBeNull();
+    expect(parseHostMessage('{"t":"other"}')).toBeNull();
+    expect(parseHostMessage("not json")).toBeNull();
+  });
+});
+
+describe("host hello", () => {
+  it("reads the host's version and refuses odd ones", () => {
+    expect(parseHostMessage('{"t":"hello","app":"0.2.0","features":["control"]}')).toEqual({ t: "hello", app: "0.2.0" });
+    expect(parseHostMessage('{"t":"hello","app":"0 2"}')).toBeNull();
+    expect(parseHostMessage('{"t":"hello"}')).toBeNull();
+  });
+});
+
+describe("Cmd as Ctrl", () => {
+  it("turns the Mac's Cmd keys into Ctrl only when asked", async () => {
+    const { remoteCode } = await import("@/lib/remoteInput");
+    expect(remoteCode("MetaLeft", true)).toBe("ControlLeft");
+    expect(remoteCode("MetaRight", true)).toBe("ControlRight");
+    expect(remoteCode("KeyC", true)).toBe("KeyC");
+    expect(remoteCode("MetaLeft", false)).toBe("MetaLeft");
+  });
+});

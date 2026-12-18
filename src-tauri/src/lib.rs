@@ -1,0 +1,124 @@
+//! NexDesk desktop client — Rust core.
+//!
+//! Module map (see docs/ARCHITECTURE.md):
+//! - `app`      — startup, tray, window lifecycle
+//! - `capture`  — monitor enumeration and screen capture (WGC on Windows)
+//! - `commands` — thin Tauri IPC handlers
+//! - `device`   — persistent Remote ID and system info
+//! - `encoder`  — GPU NV12 conversion and H.264 (Media Foundation)
+//! - `input`    — remote control: input protocol, key and position mapping, SendInput
+//! - `media`    — capture → encode pipeline on its own thread
+//! - `network`  — LAN availability
+//! - `security` — session verification code, limits on incoming requests
+//! - `server`   — Tez Connect server: registration, login, signaling WebSocket
+//! - `session`  — remote sessions (host/viewer), approval, history
+//! - `signaling`— LAN TCP signaling and mDNS discovery
+//! - `storage`  — JSON persistence: settings, history, paths
+//! - `update`   — "new version available" from the website's latest.json
+//! - `utils`    — logging, time, lock helpers
+//! - `webrtc`   — host WebRTC peer (str0m) and bitrate adaptation
+
+pub mod app;
+pub mod capture;
+pub mod commands;
+pub mod device;
+pub mod encoder;
+pub mod error;
+pub mod input;
+pub mod media;
+pub mod network;
+pub mod security;
+pub mod server;
+pub mod session;
+pub mod signaling;
+pub mod state;
+pub mod storage;
+pub mod update;
+pub mod utils;
+pub mod webrtc;
+
+pub fn run() {
+    // A second copy on the same data would log in with the same credentials and make
+    // the server revoke this one (see app::single_instance): show the running copy instead.
+    let profile = storage::paths::read_profile().ok().flatten();
+    let instance = match app::single_instance::claim(profile.as_deref()) {
+        Ok(app::single_instance::Claim::First(instance)) => Some(instance),
+        Ok(app::single_instance::Claim::AlreadyRunning) => return,
+        Err(e) => {
+            eprintln!("cannot check for another running copy of Tez Connect: {e}");
+            None
+        }
+    };
+
+    let result = tauri::Builder::default()
+        // The Windows Run entry keeps its original name so existing autostart registrations
+        // made before the rename to Tez Connect are still found and toggled.
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([app::AUTOSTART_ARG])
+                .app_name("NexDesk")
+                .build(),
+        )
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(move |app| {
+            app::bootstrap::setup(app)?;
+            if let Some(instance) = instance {
+                let handle = app.handle().clone();
+                instance.watch(move || {
+                    tracing::info!("Tez Connect was started again; showing the running copy");
+                    app::window::show_main(&handle);
+                });
+            }
+            Ok(())
+        })
+        .on_window_event(app::window::on_event)
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::app::open_log_dir,
+            commands::app::pick_log_dir,
+            commands::app::read_log,
+            commands::app::log_ui_event,
+            commands::device::get_device_overview,
+            commands::device::validate_remote_id,
+            commands::settings::get_settings,
+            commands::settings::update_settings,
+            commands::history::list_history,
+            commands::history::delete_history_entry,
+            commands::history::clear_history,
+            commands::preview::list_monitors,
+            commands::preview::start_preview,
+            commands::preview::stop_preview,
+            commands::preview::request_preview_keyframe,
+            commands::session::get_session,
+            commands::session::connect_to_device,
+            commands::session::respond_to_request,
+            commands::session::set_remote_control,
+            commands::session::send_session_answer,
+            commands::session::send_session_candidate,
+            commands::session::send_session_candidates_done,
+            commands::session::report_viewer_state,
+            commands::session::end_session,
+            commands::server::get_server_status,
+            commands::server::reconnect_server,
+            commands::server::request_new_remote_id,
+            commands::update::get_update_status,
+            commands::update::check_for_updates,
+            commands::update::open_update_download,
+        ])
+        .build(tauri::generate_context!());
+
+    let result = result.map(|app| {
+        app.run(|handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                session::listener::shutdown(handle);
+            }
+        })
+    });
+
+    if let Err(e) = result {
+        tracing::error!("Tez Connect terminated with an error: {e}");
+        eprintln!("Tez Connect terminated with an error: {e}");
+        std::process::exit(1);
+    }
+}

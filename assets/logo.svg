@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Tez Connect app icon: white mark on brand blue. Mark grid 440×242, scaled 1.45. -->
+  <defs>
+    <clipPath id="l"><rect x="-40" y="-40" width="236" height="322"/></clipPath>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#0E63E6"/>
+  <g transform="translate(193 336.5) scale(1.45)">
+    <g fill="none" stroke="#FFFFFF" stroke-width="47" stroke-linejoin="round">
+      <path d="M196 60 L24 24 V218 L196 182" clip-path="url(#l)"/>
+      <path d="M196 60 L24 24 V218 L196 182" clip-path="url(#l)" transform="matrix(-1 0 0 1 440 0)"/>
+    </g>
+    <rect x="161.5" y="96" width="117" height="50" fill="#FFFFFF"/>
+  </g>
+</svg>

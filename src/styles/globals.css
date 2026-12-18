@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Fonts (bundled, no CDN — the app works offline).
+ * Inter covers Latin only (English and Uzbek Latin incl. ʻ ʼ). Medeo Sans covers Latin and
+ * Cyrillic, so it is the display face everywhere and the text face for Russian.
+ */
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/inter-latin-wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/inter-latin-ext-wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Medeo Sans";
+  src: url("../assets/fonts/medeo-sans-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Medeo Sans";
+  src: url("../assets/fonts/medeo-sans-variable-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+/*
+ * Tez Connect tokens.
+ * Soft neutral canvas, white working surface, navy-graphite text and the logo's blue for
+ * actions and focus. Status colours (success, warning, error) appear only where they describe state.
+ * The "on air" bar uses a graphite surface with a red dot: impossible to miss, never alarming.
+ */
+:root {
+  --background: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-3: #eceef2;
+  --border: #e4e6eb;
+  --border-strong: #cdd1d9;
+  --foreground: #151b27;
+  --muted: #5b616e;
+  --subtle: #8a8f9b;
+  --accent: #0e63e6;
+  --accent-hover: #0b53c4;
+  --accent-soft: #e8f0fe;
+  --accent-text: #0b5ad4;
+  --accent-foreground: #ffffff;
+  --onair: #1d2027;
+  --onair-foreground: #f4f5f7;
+  --live: #e5484d;
+  --signal: #1f8a5b;
+  --signal-soft: #e3f4ec;
+  --warning: #a86500;
+  --warning-soft: #fcf1dc;
+  --danger: #c93b3b;
+  --danger-soft: #fbe7e7;
+  --ring: #0e63e6;
+  --stage: #0d0e11;
+  --shadow-pop: 0 1px 2px rgb(16 18 24 / 0.06), 0 8px 24px rgb(16 18 24 / 0.1);
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0f1013;
+  --surface: #16181c;
+  --surface-2: #1b1d22;
+  --surface-3: #23262c;
+  --border: #282b32;
+  --border-strong: #3a3e47;
+  --foreground: #e9eaee;
+  --muted: #a0a5b1;
+  --subtle: #6e7380;
+  --accent: #1f6feb;
+  --accent-hover: #3a82f2;
+  --accent-soft: #14284a;
+  --accent-text: #6cb4fc;
+  --accent-foreground: #ffffff;
+  --onair: #2a2d36;
+  --onair-foreground: #f4f5f7;
+  --live: #ff6369;
+  --signal: #43b883;
+  --signal-soft: #15291f;
+  --warning: #e2a43c;
+  --warning-soft: #2e2412;
+  --danger: #f26d6d;
+  --danger-soft: #331819;
+  --ring: #4da3fb;
+  --stage: #08090b;
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-onair: var(--onair);
+  --color-onair-foreground: var(--onair-foreground);
+  --color-live: var(--live);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+  --color-stage: var(--stage);
+
+  --font-sans: "Inter", "Medeo Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Medeo Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+
+  --shadow-pop: var(--shadow-pop);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    user-select: none;
+    overflow: hidden;
+  }
+  /* Inter has no Cyrillic: the Russian interface is set entirely in Medeo Sans. */
+  html:lang(ru) body {
+    font-family: var(--font-display);
+    font-feature-settings: normal;
+  }
+  input,
+  textarea,
+  [data-selectable] {
+    user-select: text;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* A device ID: Inter tabular figures (identical in every language), groups kept apart. */
+  .digits {
+    font-family: "Inter", var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum", "zero" 0;
+    letter-spacing: 0.01em;
+  }
+  /* Addresses, ports and other technical values. */
+  .tech {
+    font-family: var(--font-mono);
+    font-size: 0.94em;
+    letter-spacing: 0;
+  }
+}
+
+/* Thin, theme-aware scrollbars for WebView2. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One short entrance for things that appear in place (dialogs, confirmations). */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@layer utilities {
+  .animate-enter {
+    animation: enter 160ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+}

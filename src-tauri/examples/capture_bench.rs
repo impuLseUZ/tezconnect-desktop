@@ -1,0 +1,265 @@
+//! Screen capture + H.264 encoding benchmark (Windows).
+//!
+//! Runs the same media pipeline the app uses and prints per-second statistics and a
+//! summary. Use it to measure FPS, latency, bitrate, CPU and memory on real hardware.
+//!
+//! ```text
+//! cargo run --release --example capture_bench -- [--seconds 20] [--fps 30]
+//!     [--quality auto|speed|balanced|quality] [--monitor "\\.\DISPLAY1"] [--out D:\path\capture.h264]
+//! ```
+//! `--out` writes the raw Annex-B stream (playable with `ffplay -f h264 file.h264` or VLC).
+//! Nothing is written unless `--out` is given.
+
+use std::io::Write;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use nexdesk_lib::encoder::EncodedFrame;
+use nexdesk_lib::media::{self, EndReason, MediaSink, PipelineConfig, PipelineStats, StreamInfo};
+use nexdesk_lib::storage::settings::VideoQuality;
+
+enum Msg {
+    Stream(StreamInfo),
+    Stats(PipelineStats),
+    Frame(usize, bool),
+    Ended(EndReason),
+}
+
+struct BenchSink {
+    tx: mpsc::Sender<Msg>,
+    out: Option<std::fs::File>,
+}
+
+impl MediaSink for BenchSink {
+    fn on_stream(&mut self, info: &StreamInfo) -> bool {
+        self.tx.send(Msg::Stream(info.clone())).is_ok()
+    }
+    fn on_frame(&mut self, frame: &EncodedFrame) -> bool {
+        if let Some(out) = &mut self.out
+            && let Err(e) = out.write_all(&frame.data)
+        {
+            eprintln!("cannot write output file: {e}");
+            return false;
+        }
+        self.tx
+            .send(Msg::Frame(frame.data.len(), frame.keyframe))
+            .is_ok()
+    }
+    fn on_stats(&mut self, stats: &PipelineStats) {
+        let _ = self.tx.send(Msg::Stats(stats.clone()));
+    }
+    fn on_ended(&mut self, reason: &EndReason) {
+        let _ = self.tx.send(Msg::Ended(reason.clone()));
+    }
+}
+
+struct Args {
+    seconds: u64,
+    fps: u32,
+    quality: VideoQuality,
+    monitor: Option<String>,
+    out: Option<std::path::PathBuf>,
+}
+
+fn parse_args() -> Result<Args, String> {
+    let mut args = Args {
+        seconds: 20,
+        fps: 30,
+        quality: VideoQuality::Auto,
+        monitor: None,
+        out: None,
+    };
+    let mut it = std::env::args().skip(1);
+    while let Some(flag) = it.next() {
+        let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--seconds" => args.seconds = value()?.parse().map_err(|_| "invalid --seconds")?,
+            "--fps" => args.fps = value()?.parse().map_err(|_| "invalid --fps")?,
+            "--monitor" => args.monitor = Some(value()?),
+            "--out" => args.out = Some(value()?.into()),
+            "--quality" => {
+                args.quality = match value()?.as_str() {
+                    "auto" => VideoQuality::Auto,
+                    "speed" => VideoQuality::Speed,
+                    "balanced" => VideoQuality::Balanced,
+                    "quality" => VideoQuality::Quality,
+                    other => return Err(format!("unknown quality {other}")),
+                }
+            }
+            other => return Err(format!("unknown argument {other}")),
+        }
+    }
+    if !(5..=60).contains(&args.fps) {
+        return Err("--fps must be 5..60".into());
+    }
+    Ok(args)
+}
+
+fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn,nexdesk_lib=info")),
+        )
+        .init();
+    let args = match parse_args() {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
+    #[cfg(windows)]
+    // SAFETY: process-wide DPI awareness, set before any window/monitor query. Matches
+    // what the Tauri app does, so monitor sizes are physical pixels.
+    unsafe {
+        use windows::Win32::UI::HiDpi::{
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+        };
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
+    match media::monitors() {
+        Ok(list) => {
+            println!("Displays:");
+            for m in &list {
+                println!(
+                    "  {:<14} {}x{} at ({},{}) scale {:.2}{}",
+                    m.id,
+                    m.width,
+                    m.height,
+                    m.x,
+                    m.y,
+                    m.scale,
+                    if m.is_primary { "  [primary]" } else { "" }
+                );
+            }
+        }
+        Err(e) => {
+            eprintln!("cannot list displays: {e}");
+            std::process::exit(1);
+        }
+    }
+
+    let out = match &args.out {
+        Some(path) => match std::fs::File::create(path) {
+            Ok(f) => Some(f),
+            Err(e) => {
+                eprintln!("cannot create {}: {e}", path.display());
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
+
+    let (tx, rx) = mpsc::channel();
+    let config = PipelineConfig {
+        monitor_id: args.monitor.clone(),
+        fps: args.fps,
+        quality: args.quality,
+    };
+    let handle = match media::start(config, BenchSink { tx, out }) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("cannot start pipeline: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    let deadline = Instant::now() + Duration::from_secs(args.seconds);
+    let mut snapshots: Vec<PipelineStats> = Vec::new();
+    let (mut frames, mut bytes, mut keyframes) = (0u64, 0u64, 0u64);
+    let mut ended = None;
+    println!("\n  sec  cap_fps  enc_fps  kbit/s  lat_avg  lat_max  cpu%   mem_MB");
+    while Instant::now() < deadline {
+        match rx.recv_timeout(Duration::from_millis(200)) {
+            Ok(Msg::Stream(info)) => println!(
+                "Stream: {} {}x{} @{} fps, target {} kbit/s, encoder \"{}\" ({}), GPU {}",
+                info.codec,
+                info.width,
+                info.height,
+                info.fps,
+                info.bitrate_bps / 1000,
+                info.encoder.name,
+                if info.encoder.hardware {
+                    "hardware"
+                } else {
+                    "software"
+                },
+                info.gpu
+            ),
+            Ok(Msg::Stats(s)) => {
+                println!(
+                    "  {:>3}  {:>7.1}  {:>7.1}  {:>6}  {:>6.1}ms {:>6.1}ms {:>5.1}  {:>6}",
+                    snapshots.len() + 1,
+                    s.capture_fps,
+                    s.encode_fps,
+                    s.bitrate_kbps,
+                    s.latency_avg_ms,
+                    s.latency_max_ms,
+                    s.cpu_percent,
+                    s.memory_mb
+                );
+                snapshots.push(s);
+            }
+            Ok(Msg::Frame(len, key)) => {
+                frames += 1;
+                bytes += len as u64;
+                keyframes += u64::from(key);
+            }
+            Ok(Msg::Ended(reason)) => {
+                ended = Some(reason);
+                break;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    handle.stop();
+
+    // Skip the first second (encoder warm-up) in averages.
+    let steady: Vec<&PipelineStats> = snapshots.iter().skip(1).collect();
+    let avg = |f: fn(&PipelineStats) -> f32| {
+        if steady.is_empty() {
+            0.0
+        } else {
+            steady.iter().map(|s| f(s)).sum::<f32>() / steady.len() as f32
+        }
+    };
+    println!("\nSummary ({} s):", args.seconds);
+    println!(
+        "  frames encoded   {frames} ({keyframes} keyframes), {:.1} MB",
+        bytes as f64 / 1e6
+    );
+    println!("  capture FPS      {:.1}", avg(|s| s.capture_fps));
+    println!("  encode FPS       {:.1}", avg(|s| s.encode_fps));
+    println!(
+        "  bitrate          {:.0} kbit/s",
+        avg(|s| s.bitrate_kbps as f32)
+    );
+    println!(
+        "  latency avg      {:.1} ms (capture → encoded)",
+        avg(|s| s.latency_avg_ms)
+    );
+    println!(
+        "  latency max      {:.1} ms",
+        steady
+            .iter()
+            .map(|s| s.latency_max_ms)
+            .fold(0.0f32, f32::max)
+    );
+    println!(
+        "  process CPU      {:.1} % of all cores",
+        avg(|s| s.cpu_percent)
+    );
+    if let (Some(first), Some(last)) = (steady.first(), steady.last()) {
+        println!(
+            "  memory           {} MB → {} MB",
+            first.memory_mb, last.memory_mb
+        );
+    }
+    if let Some(reason) = ended {
+        println!("  ended early: {reason:?}");
+        std::process::exit(1);
+    }
+}

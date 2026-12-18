@@ -1,0 +1,529 @@
+{
+  "app": {
+    "name": "Tez Connect",
+    "loading": "Tez Connect ishga tushmoqda…",
+    "loadFailed": "Tez Connect mahalliy maʼlumotlarini yuklay olmadi.",
+    "retry": "Qayta urinish",
+    "version": "Versiya {{version}}"
+  },
+  "nav": {
+    "home": "Bosh sahifa",
+    "history": "Tarix",
+    "logs": "Jurnal",
+    "settings": "Sozlamalar",
+    "primary": "Asosiy menyu"
+  },
+  "status": {
+    "online": "Tarmoqda",
+    "offline": "Tarmoq yoʻq",
+    "offlineHint": "Mahalliy tarmoq yoʻq. Wi-Fi yoki Ethernet ulanishini tekshiring.",
+    "unavailable": "Mavjud emas",
+    "connecting": "Ulanmoqda",
+    "connectingHint": "Tez Connect serveriga ulanmoqda…",
+    "serverOnlineHint": "Tez Connect serveriga ulangan. Boshqa kompyuterlar bu kompyuterga ID orqali ulana oladi.",
+    "lanOnly": "Faqat mahalliy tarmoq",
+    "incomingOff": "Kiruvchilar oʻchiq",
+    "incomingOffHint": "Kiruvchi ulanishlar «Sozlamalar → Xavfsizlik» boʻlimida oʻchirilgan.",
+    "viewerOnlyHint": "Bu tizimda Tez Connect hozircha faqat boshqa kompyuterlarga ulanadi; kiruvchi ulanishlar oʻchirilgan."
+  },
+  "time": {
+    "today": "Bugun",
+    "yesterday": "Kecha",
+    "hoursMinutes": "{{h}} soat {{m}} daq.",
+    "minutesSeconds": "{{m}} daq. {{s}} son.",
+    "seconds": "{{s}} son."
+  },
+  "home": {
+    "statusReady": "Ulanish soʻrovlarini qabul qilishga tayyor",
+    "statusOffline": "Mahalliy tarmoq yoʻq — soʻrovlar kela olmaydi",
+    "checkSharing": "Ekran uzatilishini tekshirish",
+    "addressHelp": "Boshqa kompyuterning mahalliy IP manzilini kiriting. ID topilmasa, shu usuldan foydalaning.",
+    "placeholder": "000 000 000",
+    "inputLabel": "Boshqa kompyuterning IDsi",
+    "addressPlaceholder": "192.168.1.20",
+    "addressLabel": "Boshqa kompyuterning IP manzili",
+    "connect": "Ulanish",
+    "byAddress": "IP manzil orqali ulanish",
+    "byNumber": "ID orqali ulanish",
+    "busy": "Seans davom etmoqda. Yangisini boshlashdan oldin uni tugating.",
+    "recent": "Soʻnggi ulanishlar",
+    "allHistory": "Barchasi",
+    "recentEmpty": "Siz ulangan yoki sizga ulangan kompyuterlar shu yerda koʻrinadi.",
+    "redial": "{{id}} ga qayta ulanish",
+    "yourDevice": "Sizning qurilmangiz",
+    "yourId": "Sizning IDingiz",
+    "copyId": "IDni nusxalash",
+    "copied": "Nusxalandi",
+    "idHelp": "Bu IDni sizga ulanadigan odamga ayting. U oʻzgarmaydi.",
+    "connectTitle": "Boshqa qurilmaga ulanish",
+    "connectHelp": "Boshqa kompyuterda koʻrsatilgan 9 xonali IDni kiriting.",
+    "connecting": "Ulanmoqda…",
+    "errors": {
+      "digits": "IDning barcha 9 raqamini kiriting (kiritildi: {{count}}).",
+      "address": "IPv4 manzilni kiriting, masalan 192.168.1.20."
+    },
+    "recentEmptyTitle": "Hali ulanishlar yoʻq",
+    "statusConnecting": "Serverga ulanmoqda…",
+    "statusLanOnly": "Server mavjud emas — soʻrovlar faqat shu mahalliy tarmoqdan keladi",
+    "statusUnavailable": "Ulanish soʻrovlari kela olmaydi — Sozlamalarga qarang",
+    "idHelpLocal": "Bu ID shu mahalliy tarmoqda ishlaydi. Tez Connect serverga ulanganda kompyuter internet orqali ishlaydigan doimiy ID oladi.",
+    "statusIncomingOff": "Kiruvchi ulanishlar oʻchirilgan",
+    "duplicate": {
+      "title": "Tarmoqda xuddi shu IDli kompyuter bor",
+      "body": "Bu IDdan {{at}} kompyuteri ham foydalanmoqda. Odatda bu Tez Connect maʼlumotlari bir kompyuterdan boshqasiga koʻchirilganda, masalan disk klonlanganda boʻladi. ID orqali ulanish ulardan istalganiga tushishi mumkin.",
+      "newId": "Yangi ID olish",
+      "confirmTitle": "Bu kompyuter uchun yangi ID olinsinmi?",
+      "confirmBody": "Server bu kompyuterga yangi ID beradi, eskisi endi bu yerga olib kelmaydi. Yangi IDni sizga ulanadiganlarga ayting. Boshqa kompyuter eski IDni saqlab qoladi.",
+      "requested": "Yangi ID soʻraldi. U bir necha soniyada paydo boʻladi."
+    },
+    "statusViewerOnly": "Boshqa kompyuterlarga ulanish mumkin",
+    "idHelpViewerOnly": "Bu kompyuterdan boshqalarga ulanish mumkin. Uning oʻziga hozircha ulanib boʻlmaydi: ekranni uzatish faqat Windowsda ishlaydi."
+  },
+  "device": {
+    "copyFailed": "IDni nusxalab boʻlmadi",
+    "infoTitle": "Ushbu kompyuter",
+    "computerName": "Kompyuter nomi",
+    "os": "Tizim",
+    "cpu": "Protsessor",
+    "cpuCores_one": "{{count}} yadro",
+    "cpuCores_other": "{{count}} yadro",
+    "memory": "Xotira",
+    "lanAddress": "Mahalliy manzil",
+    "noLanAddress": "Ulanmagan"
+  },
+  "history": {
+    "title": "Ulanishlar tarixi",
+    "subtitle": "Faqat shu kompyuterda saqlanadi. Soʻnggi 500 ta seans saqlab qolinadi.",
+    "clear": "Tarixni tozalash",
+    "clearTitle": "Ulanishlar tarixi tozalansinmi?",
+    "clearBody": "Barcha yozuvlar ({{count}} ta) bu kompyuterdan oʻchiriladi. Buni qaytarib boʻlmaydi.",
+    "clearConfirm": "Tozalash",
+    "cleared": "Tarix tozalandi",
+    "cancel": "Bekor qilish",
+    "delete": "Yozuvni oʻchirish",
+    "deleted": "Yozuv oʻchirildi",
+    "empty": "Hali seanslar yoʻq",
+    "emptyHint": "Boshqa kompyuterga ulanganingizda yoki ulanishni qabul qilganingizda, seans vaqti, davomiyligi va natijasi bilan shu yerga yoziladi.",
+    "direction": {
+      "outgoing": "Chiquvchi",
+      "incoming": "Kiruvchi"
+    },
+    "outcome": {
+      "completed": "Yakunlandi",
+      "rejected": "Rad etildi",
+      "failed": "Xatolik",
+      "cancelled": "Bekor qilindi",
+      "interrupted": "Uzildi"
+    },
+    "unknownName": "Nomaʼlum kompyuter",
+    "search": "Nom yoki ID boʻyicha qidirish",
+    "clearSearch": "Qidiruvni tozalash",
+    "filter": {
+      "direction": "Yoʻnalish",
+      "all": "Hammasi",
+      "result": "Natija",
+      "anyResult": "Har qanday natija"
+    },
+    "shown": "{{total}} tadan {{count}} tasi",
+    "noMatches": "Hech narsa topilmadi",
+    "noMatchesHint": "Qidiruv va filtrlarga mos seanslar yoʻq.",
+    "resetFilters": "Filtrlarni tozalash",
+    "col": {
+      "device": "Qurilma",
+      "when": "Sana",
+      "time": "Vaqt",
+      "duration": "Davomiyligi",
+      "result": "Natija"
+    }
+  },
+  "settings": {
+    "title": "Sozlamalar",
+    "subtitle": "Oʻzgarishlar darhol saqlanadi.",
+    "saved": "Saqlandi",
+    "saveFailed": "Sozlamani saqlab boʻlmadi",
+    "general": {
+      "title": "Umumiy",
+      "computerName": "Kompyuter nomi",
+      "computerNameHelp": "Sizga ulanadiganlarga koʻrsatiladi. Windows nomidan ({{name}}) foydalanish uchun boʻsh qoldiring.",
+      "save": "Saqlash",
+      "launchAtStartup": "Windows bilan birga ishga tushirish",
+      "launchAtStartupHelp": "Tizimga kirganingizda Tez Connect ishga tushadi va bu kompyuter ulanish soʻrovlarini qabul qila oladi.",
+      "startMinimized": "Trayda ishga tushirish",
+      "startMinimizedHelp": "Windows bilan ishga tushganda oyna ochilmaydi, Tez Connect bildirishnomalar sohasida qoladi.",
+      "closeToTray": "Oyna yopilganda ishlashda davom etish",
+      "closeToTrayHelp": "Oynani yopish Tez Connectni bildirishnomalar sohasiga yashiradi. Dasturdan chiqish uchun traydagi menyudan foydalaning.",
+      "macCmdAsCtrl": "Cmd Ctrl kabi ishlaydi",
+      "macCmdAsCtrlHelp": "Windows kompyuterini boshqarganda Cmd+C, Cmd+V va Cmd bilan boshqa birikmalar Ctrl+C, Ctrl+V kabi ishlaydi."
+    },
+    "video": {
+      "quality": "Tasvir sifati",
+      "qualityHelp": "Bu kompyuter ekranini uzatadigan seanslarga taalluqli.",
+      "fps": "Kadrlar chastotasi chegarasi",
+      "fpsHelp": "Yuqori qiymat silliqroq, lekin protsessor va tarmoqni koʻproq yuklaydi. 30 FPS tavsiya etiladi.",
+      "q": {
+        "auto": "Avtomatik",
+        "speed": "Tezlik muhimroq",
+        "balanced": "Muvozanatli",
+        "quality": "Sifat muhimroq"
+      },
+      "check": "Ekran uzatishni tekshirish",
+      "checkHelp": "Kadrlar chastotasi, kechikish va kodlovchi haqidagi maʼlumotlar bilan jonli koʻrinishni oching.",
+      "checkOpen": "Tekshirishni ochish"
+    },
+    "appearance": {
+      "theme": "Mavzu",
+      "language": "Til",
+      "t": {
+        "system": "Tizim",
+        "light": "Yorugʻ",
+        "dark": "Qorongʻi"
+      }
+    },
+    "security": {
+      "title": "Xavfsizlik",
+      "confirm": "Har bir kiruvchi ulanishdan oldin soʻrash",
+      "confirmHelp": "Har bir soʻrovga shu kompyuter oldidagi odam ruxsat berishi kerak. Tez Connect hech qachon yashirin kirishga yoʻl qoʻymaydi.",
+      "alwaysOn": "Doim yoqilgan",
+      "allowIncoming": "Kiruvchi ulanishlarga ruxsat berish",
+      "allowIncomingHelp": "Oʻchirilsa, bu ekranni koʻrish soʻrovlari soʻralmasdan darhol rad etiladi. Boshqa kompyuterlarga ulanish mumkin boʻlib qoladi.",
+      "allowControl": "Boshqarishga sukut boʻyicha ruxsat berish",
+      "allowControlHelp": "Ulanish soʻrovi oynasida «Sichqoncha va klaviaturani boshqarishga ruxsat berish» belgisi darhol qoʻyilgan boʻladi. Har bir ulanishda qarorni baribir siz qabul qilasiz, seans davomida ham boshqarishni taqiqlash mumkin."
+    },
+    "logs": {
+      "folder": "Jurnallar papkasi",
+      "open": "Papkani ochish",
+      "change": "Oʻzgartirish…",
+      "reset": "Standart papka",
+      "restart": "Yangi papka Tez Connect qayta ishga tushgandan keyin ishlatiladi."
+    },
+    "about": {
+      "title": "Dastur haqida",
+      "version": "Versiya",
+      "runtime": "Tauri muhiti",
+      "platform": "Platforma",
+      "dataFolder": "Maʼlumotlar papkasi",
+      "profile": "Profil"
+    },
+    "network": {
+      "incoming": "Kiruvchi ulanish soʻrovlari",
+      "listening": "{{port}}-portda kutilmoqda. Shu tarmoqdagi boshqa kompyuterlar bu kompyuterni ID boʻyicha topa oladi.",
+      "listeningHidden": "{{port}}-portda kutilmoqda. ID boʻyicha topish ishlamayapti, lekin IP manzil orqali ulanish mumkin.",
+      "starting": "Ishga tushmoqda…",
+      "startingShort": "Ishga tushmoqda",
+      "ready": "Tayyor",
+      "unavailable": "Mavjud emas",
+      "port": "Port",
+      "portHelp": "Ulanish soʻrovlari uchun TCP port. Tez Connect qayta ishga tushgach qoʻllanadi; band boʻlsa, keyingi boʻsh port olinadi.",
+      "portSaved": "Port saqlandi. U Tez Connect qayta ishga tushgandan keyin qoʻllanadi.",
+      "off": "Oʻchirilgan"
+    },
+    "connection": {
+      "title": "Ulanish"
+    },
+    "server": {
+      "title": "Tez Connect serveri",
+      "online": "{{address}} serveriga ulangan. Boshqa kompyuterlar bu kompyuterga internet orqali ID boʻyicha ulana oladi.",
+      "connecting": "Ulanmoqda…",
+      "badgeOnline": "Ulangan",
+      "badgeConnecting": "Ulanmoqda",
+      "badgeOffline": "Ulanmagan",
+      "reconnect": "Qayta ulanish",
+      "address": "Server manzili",
+      "addressHelp": "Faqat administrator soʻrasa oʻzgartiring. Boshqa serverda bu kompyuterning ID raqami boshqacha boʻladi.",
+      "addressSaved": "Server manzili saqlandi. Ulanmoqda…"
+    }
+  },
+  "errors": {
+    "io": "Faylni oʻqib yoki yozib boʻlmadi.",
+    "data_format": "Saqlangan maʼlumotlar shikastlangan.",
+    "validation": "Qiymat notoʻgʻri.",
+    "platform": "Windows xatolik haqida xabar berdi.",
+    "internal": "Tez Connect ichida nimadir notoʻgʻri ketdi.",
+    "unknown": "Nimadir notoʻgʻri ketdi.",
+    "keys": {
+      "displayGone": "Tanlangan displey endi ulanmagan.",
+      "remoteIdDigits": "ID roppa-rosa 9 ta raqamdan iborat.",
+      "remoteIdLeadingZero": "ID 0 bilan boshlanmaydi.",
+      "sessionEnded": "Bu seans allaqachon tugagan.",
+      "ownId": "Bu shu kompyuterning oʻz IDsi. Boshqa kompyuterda koʻrsatilgan IDni kiriting.",
+      "invalidTarget": "9 xonali ID yoki 192.168.1.20 kabi IPv4 manzilni kiriting.",
+      "sessionBusy": "Boshqa seans davom etmoqda. Avval uni tugating.",
+      "nameTooLong": "Kompyuter nomi 64 belgidan oshmasligi kerak.",
+      "nameControl": "Kompyuter nomida boshqaruv belgilari boʻlmasligi kerak.",
+      "fpsRange": "Kadrlar chastotasi 5 dan 60 gacha boʻlishi kerak.",
+      "portRange": "Port 1024 dan 65535 gacha boʻlishi kerak.",
+      "logDirRelative": "Jurnallar uchun papkaning toʻliq yoʻlini tanlang.",
+      "badAnswer": "Video ulanish tavsifi notoʻgʻri.",
+      "serverUrl": "Manzilni https://go.tezconnect.uz:3477 koʻrinishida kiriting.",
+      "serverUrlInsecure": "Manzil https:// bilan boshlanishi kerak.",
+      "newIdNeedsServer": "Yangi IDni Tez Connect serveri beradi. Unga ulanishni kuting va qayta urining.",
+      "startupDisabledByUser": "Tez Connectning avtomatik ishga tushishi Vazifalar dispetcherida oʻchirilgan. Uni oʻsha yerda yoqing: Vazifalar dispetcheri → Avtoyuklash ilovalari.",
+      "startupByPolicy": "Avtomatik ishga tushirish tashkilot siyosati bilan taqiqlangan."
+    }
+  },
+  "preview": {
+    "title": "Ekran uzatilishini tekshirish",
+    "subtitle": "Ekraningizni masofadagi foydalanuvchi qanday koʻrsa, xuddi shunday koʻring: tasvir shu kompyuterda olinadi, siqiladi va ochiladi.",
+    "display": "Displey",
+    "primary": "asosiy",
+    "start": "Tekshirishni boshlash",
+    "stop": "Toʻxtatish",
+    "starting": "Tasvirga olish boshlanmoqda…",
+    "emptyTitle": "Hech narsa tasvirga olinmayapti",
+    "emptyHint": "Ekranni tasvirga olish uchun tekshirishni boshlang. Hech narsa bu kompyuterdan tashqariga chiqmaydi.",
+    "unsupported": "WebView2 ning bu versiyasi videoni ocha olmaydi. Microsoft Edge WebView2 Runtime ni yangilang.",
+    "monitorDisconnected": "Displey uzildi yoki oʻchirildi. Boshqa displeyni tanlab, qaytadan boshlang.",
+    "decodeError": "Tasvirni ochib boʻlmadi: {{message}}",
+    "scale": "Tasvir masshtabi",
+    "fit": "Moslash",
+    "fullscreen": "Toʻliq ekran",
+    "exitFullscreen": "Toʻliq ekrandan chiqish (Esc)",
+    "statsTitle": "Unumdorlik",
+    "statsEmpty": "Koʻrsatkichlar tasvirga olish boshlangach paydo boʻladi.",
+    "hardware": "Apparat kodlovchi",
+    "software": "Dasturiy kodlovchi",
+    "resolution": "Oʻlcham",
+    "codec": "Kodek",
+    "captureFps": "Olingan FPS",
+    "captureFpsHint": "Windows faqat ekranda biror narsa oʻzgarganda kadr beradi, shuning uchun harakatsiz ekranda raqam past boʻladi.",
+    "encodeFps": "Kodlangan FPS",
+    "shownFps": "Koʻrsatilgan FPS",
+    "bitrate": "Bitreyt",
+    "latency": "Kodlash kechikishi",
+    "latencyHint": "Kadr olingandan siqilgunigacha boʻlgan vaqt. Haqiqiy seansda tarmoq kechikishi ham qoʻshiladi.",
+    "cpu": "Tez Connect protsessor yuklamasi",
+    "memory": "Tez Connect xotirasi",
+    "mirrorNote": "Koʻrinish shu oynaning ichida ham aks etadi — Tez Connect turgan ekranni tasvirga olganda takrorlanuvchi tasvir kutilgan holat."
+  },
+  "session": {
+    "request": {
+      "eyebrow": "Kiruvchi soʻrov",
+      "title": "{{name}} ekraningizni koʻrmoqchi",
+      "unknownName": "Tarmoqdagi kompyuter",
+      "countdown": "{{seconds}} soniyadan keyin avtomatik rad etiladi",
+      "left": "{{seconds}} s",
+      "accept": "Ruxsat berish",
+      "decline": "Rad etish",
+      "sees": "Ikkalangizdan biri seansni tugatmaguncha bu ekrandagi hamma narsa koʻrinadi.",
+      "noControl": "Sichqoncha va klaviaturangizni boshqarib boʻlmaydi.",
+      "allowControl": "Sichqoncha va klaviaturani boshqarishga ruxsat berish",
+      "controlOn": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
+    },
+    "host": {
+      "sharing": "{{who}} ekraningizni koʻrmoqda",
+      "connecting": "{{who}} bilan ulanmoqda…",
+      "duration": "Seans vaqti",
+      "end": "Tugatish",
+      "ended": "Ekranni uzatish tugadi",
+      "endedBy": "{{who}} seansni tugatdi",
+      "allowControl": "Boshqarishga ruxsat berish",
+      "denyControl": "Boshqarishni taqiqlash",
+      "controlOnHint": "Sichqoncha va klaviaturangizdan foydalana oladi",
+      "controlOffHint": "Faqat koʻrmoqda, boshqara olmaydi"
+    },
+    "viewer": {
+      "eyebrow": "Ulanish",
+      "endedEyebrow": "Seans tugadi",
+      "progress": "Ulanish jarayoni",
+      "step": {
+        "resolving": "Qurilma qidirilmoqda",
+        "connecting": "Bogʻlanish",
+        "awaitingApproval": "Ruxsat kutilmoqda",
+        "negotiating": "Xavfsiz ulanish oʻrnatilmoqda"
+      },
+      "cancel": "Bekor qilish",
+      "home": "Bosh sahifaga",
+      "retry": "Qayta urinish",
+      "end": "Tugatish",
+      "stats": "Ulanish tafsilotlari",
+      "statsEmpty": "Koʻrsatkichlar tasvir kelgach paydo boʻladi.",
+      "firstPicture": "Birinchi tasvir kutilmoqda…",
+      "lasted": "Seans {{duration}} davom etdi.",
+      "stepHint": {
+        "resolving": "Bu ID mahalliy tarmoqda qidirilmoqda.",
+        "connecting": "{{name}} bilan bogʻlanilmoqda.",
+        "awaitingApproval": "{{name}} kompyuterida ulanishga ruxsat berilishi kerak.",
+        "negotiating": "Shifrlangan video ulanish sozlanmoqda.",
+        "connectingServer": "Soʻrov Tez Connect serveri orqali yuborilmoqda."
+      },
+      "viewOnly": "Faqat koʻrish",
+      "viewOnlyHint": "Kompyuter egasi boshqarishga ruxsat bermadi.",
+      "connected": "Ulandi",
+      "closeStats": "Ulanish tafsilotlarini yopish",
+      "control": "Boshqarish",
+      "controlHint": "Sichqoncha va klaviatura masofadagi kompyuterni boshqaradi. Win, Alt+Tab va Ctrl+Alt+Del uzatilmaydi.",
+      "controlGranted": "Kompyuter egasi boshqarishga ruxsat berdi",
+      "controlRevoked": "Kompyuter egasi boshqarishni taqiqladi",
+      "exitFullscreen": "Toʻliq ekrandan chiqish",
+      "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan."
+    },
+    "stats": {
+      "fps": "Kadr/soniya",
+      "rtt": "Javob vaqti",
+      "loss": "Paket yoʻqotilishi",
+      "buffer": "Bufer kechikishi",
+      "dropped": "Tashlab ketilgan kadrlar",
+      "decoder": "Dekoder"
+    },
+    "end": {
+      "localEnded": {
+        "title": "Seans tugadi",
+        "hint": "Seansni siz tugatdingiz."
+      },
+      "remoteEnded": {
+        "title": "Seans tugadi",
+        "hint": "Seansni boshqa kompyuter tugatdi."
+      },
+      "declined": {
+        "title": "Soʻrov rad etildi",
+        "hint": "Boshqa kompyuterdagi foydalanuvchi ulanishni rad etdi."
+      },
+      "timeout": {
+        "title": "Javob boʻlmadi",
+        "hint": "30 soniya ichida hech kim soʻrovni qabul qilmadi. Soʻrovni kuzatib turishlarini soʻrang va qayta urining."
+      },
+      "busy": {
+        "title": "Qurilma band",
+        "hint": "U boshqa seansda yoki unda kutilayotgan soʻrov bor. Keyinroq urinib koʻring."
+      },
+      "wrongId": {
+        "title": "Boshqa qurilma",
+        "hint": "Bu manzildagi kompyuterning IDsi boshqa. ID yoki manzilni tekshiring."
+      },
+      "incompatible": {
+        "title": "Tez Connect versiyalari mos emas",
+        "hint": "Ikkala kompyuterda Tez Connectni bir xil versiyaga yangilang."
+      },
+      "cancelled": {
+        "title": "Soʻrov bekor qilindi",
+        "hint": "Ulanish soʻrovi qaytarib olindi."
+      },
+      "notFound": {
+        "title": "Qurilma topilmadi",
+        "hint": "Tarmoqda bu IDli kompyuter javob bermadi. U yerda Tez Connect ishlayotganini va ikkala kompyuter bitta tarmoqda ekanini tekshiring yoki IP manzil orqali ulaning."
+      },
+      "unreachable": {
+        "title": "Qurilmaga ulanib boʻlmadi",
+        "hint": "Kompyuter ulanishni qabul qilmadi. U yerda Tez Connect ishlayotganini va Windows Firewall unga ruxsat berganini tekshiring."
+      },
+      "connectionLost": {
+        "title": "Ulanish uzildi",
+        "hint": "Boshqa kompyuter bilan tarmoq aloqasi uzilib qoldi."
+      },
+      "noDirectPath": {
+        "title": "Toʻgʻridan-toʻgʻri ulanish oʻrnatilmadi",
+        "hint": "Kompyuterlar bir-birini topdi, lekin video oʻta olmadi. Uni tarmoq yoki brandmauer toʻsayotgan boʻlishi mumkin — ikkala kompyuterda Windows Firewall Tez Connectka ruxsat berganini tekshiring."
+      },
+      "viewerNoResponse": {
+        "title": "Koʻruvchi javob bermadi",
+        "hint": "Ulanayotgan kompyuter video ulanishni boshlamadi."
+      },
+      "noOffer": {
+        "title": "Video boshlanmadi",
+        "hint": "Boshqa kompyuter soʻrovni qabul qildi, lekin video ulanishni boshlamadi. Qayta urining."
+      },
+      "hostStartFailed": {
+        "title": "Boshqa kompyuter ekranini uzata olmadi",
+        "hint": "Tafsilotlar oʻsha kompyuterdagi Tez Connect jurnalida."
+      },
+      "answerFailed": {
+        "title": "Bu oyna videoni ishga tushira olmadi",
+        "hint": "Tez Connectni qayta ishga tushirib, yana urinib koʻring."
+      },
+      "displayDisconnected": {
+        "title": "Uzatilayotgan displey uzildi",
+        "hint": "Displey uzib qoʻyildi yoki oʻchirildi."
+      },
+      "discoveryUnavailable": {
+        "title": "ID boʻyicha qidirib boʻlmaydi",
+        "hint": "Bu kompyuterda tarmoqdan qidirish ishlamayapti. IP manzil orqali ulaning."
+      },
+      "error": {
+        "title": "Ulanib boʻlmadi"
+      },
+      "offline": {
+        "title": "Kompyuter tarmoqda emas",
+        "hint": "Bu IDli kompyuter hozir tarmoqda emas. ID ni, shuningdek u kompyuterda Tez Connect ishlayotgani va internet borligini tekshiring."
+      },
+      "incomingDisabled": {
+        "title": "Ulanishlar oʻchirilgan",
+        "hint": "U kompyuter ulanish soʻrovlarini qabul qilmaydi. Foydalanuvchidan Tez Connect sozlamalarida «Kiruvchi ulanishlarga ruxsat berish»ni yoqishni soʻrang."
+      },
+      "rateLimited": {
+        "title": "Juda koʻp urinish",
+        "hint": "Bir daqiqa kuting va qayta urinib koʻring."
+      },
+      "tooManySessions": {
+        "title": "Seanslar juda koʻp",
+        "hint": "Bu kompyuterda ruxsat etilgancha seans bor. Ulardan birini yakunlab, qayta urinib koʻring."
+      },
+      "terminated": {
+        "title": "Seansni server yakunladi",
+        "hint": "Seans koʻpi bilan 24 soat davom etadi, uni administrator ham yakunlashi mumkin. Kerak boʻlsa, qayta ulaning."
+      }
+    },
+    "quality": {
+      "good": "Aloqa yaxshi",
+      "fair": "Aloqa oʻrtacha",
+      "poor": "Aloqa zaif",
+      "unknown": "Aloqa sifati oʻlchanmoqda…"
+    },
+    "verify": {
+      "label": "Kod",
+      "hint": "Tekshirish kodi. Uni boshqa kompyuterdagi odam bilan telefon yoki messenjer orqali solishtiring. Kodlar bir xil boʻlsa, ulanishni hech kim ushlab qolmagan."
+    },
+    "version": {
+      "mineOlder": "Sizda Tez Connect {{mine}}, suhbatdoshda esa {{theirs}}. Dasturni yangilang: baʼzi funksiyalar ishlamasligi mumkin.",
+      "theirsOlder": "Suhbatdoshda Tez Connectning eski versiyasi ({{theirs}}, sizda {{mine}}). Undan dasturni yangilashni soʻrang: masalan, boshqarish yoki tekshirish kodi ishlamasligi mumkin.",
+      "theirsUnknown": "Suhbatdosh Tez Connectning eski versiyasidan foydalanmoqda. Undan dasturni yangilashni soʻrang: baʼzi funksiyalar ishlamasligi mumkin.",
+      "peer": "Suhbatdosh versiyasi"
+    }
+  },
+  "server": {
+    "problem": {
+      "network": "Server bilan aloqa yoʻq. Tez Connect urinishda davom etmoqda.",
+      "certificate": "Serverning xavfsizlik sertifikati yaroqsiz, shuning uchun Tez Connect ulanmaydi. Server manzilini hamda kompyuterdagi sana va vaqtni tekshiring.",
+      "rateLimited": "Bu tarmoqdan juda koʻp urinish boʻldi. Tez Connect birozdan keyin qayta urinadi.",
+      "rejected": "Server soʻrovni rad etdi. Tez Connect qayta urinadi; tafsilotlar jurnalda.",
+      "blocked": "Bu kompyuter serverda bloklangan. Administratorga murojaat qiling.",
+      "enrollmentKey": "Server faqat roʻyxatdan oʻtish kaliti bor kompyuterlarni qabul qiladi, bu yigʻmada esa kalit yoʻq. Administratorga murojaat qiling.",
+      "superseded": "Shu ID bilan Tez Connect boshqa joyda ishga tushirildi, shuning uchun bu yerda ulanish yopildi. Bu yerda ishlash uchun «Qayta ulanish»ni bosing.",
+      "deleted": "Bu kompyuter serverdan oʻchirilgan. Uni yangi ID bilan qayta roʻyxatdan oʻtkazish uchun «Qayta ulanish»ni bosing.",
+      "storage": "Kirish maʼlumotlarini bu kompyuterda xavfsiz saqlab boʻlmadi. Tafsilotlar jurnalda.",
+      "invalidAddress": "Sozlamalardagi server manzili notoʻgʻri."
+    }
+  },
+  "logs": {
+    "title": "Jurnal",
+    "subtitle": "Shu kompyuterdagi Tez Connect texnik yozuvlari. Ulanish nega boʻlmaganini tushunishga yordam beradi. Jurnalda parollar yoʻq.",
+    "copy": "Hammasini nusxalash",
+    "copyShown": "Koʻrsatilganini nusxalash",
+    "copied_one": "{{count}} qator nusxalandi",
+    "copied_other": "{{count}} qator nusxalandi",
+    "copyFailed": "Buferga nusxalab boʻlmadi",
+    "openFolder": "Papkani ochish",
+    "search": "Jurnaldan qidirish",
+    "clearSearch": "Qidiruvni tozalash",
+    "levelLabel": "Qaysi yozuvlarni koʻrsatish",
+    "levelAll": "Hammasi",
+    "levelImportant": "Ogohlantirish va xatolar · {{count}}",
+    "truncated": "oxirgi {{count}} qator",
+    "noMatches": "Bu filtrga mos qator yoʻq.",
+    "toLatest": "Oxirgi yozuvlarga",
+    "empty": "Jurnal hozircha boʻsh",
+    "emptyHint": "Tez Connect ishlay boshlaganda yozuvlar paydo boʻladi: serverga ulanish, seanslar, xatolar."
+  },
+  "update": {
+    "available": "{{version}} versiyasi mavjud",
+    "download": "Yuklab olish",
+    "downloadVersion": "{{version}} ni yuklab olish",
+    "requiredTitle": "Tez Connectning bu versiyasi eskirgan",
+    "requiredBody": "Dasturni {{version}} versiyasigacha yangilang: eski versiyada ulanishlar ishlamasligi mumkin.",
+    "title": "Yangilanishlar",
+    "upToDate": "Eng soʻnggi versiya oʻrnatilgan ({{version}}).",
+    "newer": "{{latest}} versiyasi mavjud, sizda {{current}}.",
+    "check": "Tekshirish",
+    "checking": "Tekshirilmoqda…",
+    "openFailed": "Yuklab olish sahifasini ochib boʻlmadi"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "_comment": "Values from Partner Center → the app → Product identity. Until the app is reserved there, the development placeholders below build a package for testing on this PC only.",
+  "identityName": "TezConnect.Development",
+  "publisher": "CN=TezConnectDevelopment",
+  "publisherDisplayName": "Tez Connect (development)"
+}

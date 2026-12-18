@@ -1,0 +1,39 @@
+# Roadmap
+
+## MVP (desktop client, LAN)
+- [x] Stage 1 — Foundation: UI kit, dashboard, settings, history storage, persistent Remote ID, tray, autostart
+- [x] Stage 2 — Screen capture: WGC, monitor enumeration, FPS limit, H.264 via Media Foundation, local preview
+- [x] Stage 3 — LAN connection: str0m host, WebView2 viewer, TCP signaling, mDNS discovery, approval, adaptive bitrate
+- [x] Interface in Uzbek (Latin, default), Russian and English; redesigned UI with the Inter and Medeo Sans fonts
+- [x] Desktop redesign: sidebar shell, brand-blue design system (light + dark) with the Tez Connect logo and name, Home with ID and connect side by side, step-by-step connection screen, session toolbar with connection quality, searchable History, grouped Settings
+- [x] Server connection: registration with the server-assigned Remote ID, DPAPI-encrypted login, token refresh, signaling WebSocket with heartbeat and reconnect, status in the UI
+- [x] Sessions through the server: `session.*` messages, ICE servers (STUN/TURN) for the viewer, server-reflexive candidate for the host, `session.connected`, allow-incoming setting, LAN fallback
+- [x] Reliable connection through the internet: own TURN relays on the host (UDP/TCP/TLS), trickle ICE both ways, ICE restart, TURN credential renewal ([ICE.md](ICE.md))
+- [x] Stage 4 — Remote control: mouse/keyboard over DataChannel, DPI and monitor-position mapping, stuck-key protection, control allowed per request and withdrawable during the session ([INPUT.md](INPUT.md)); control of the shared (primary) monitor only
+- [x] Stage 5 — Security: always-on-top approval window, verification code from both DTLS fingerprints, LAN request
+  rate limiting, LAN ID-collision warning with "Get a new ID", per-minute session summaries in the log ([SECURITY.md](SECURITY.md))
+- [ ] Two-PC one-hour soak test (TESTING S.1)
+- [x] Version 0.2.0; versions exchanged in the session with a notice when they differ ([VERSIONS.md](VERSIONS.md), step 1)
+- [x] "New version available" from `tezconnect.uz/download/latest.json` (shown once the website publishes it)
+- [ ] The peer's version before connecting and refusing outdated clients (needs the server, VERSIONS.md)
+
+## After MVP
+- VP8 encoder (libvpx) as an alternative codec
+- Monitor choice for the host during a session (stage 3 shares the primary display)
+- Colour signalling for the software encoder (it ignores BT.709 VUI hints; hardware encoders write them)
+- DXGI Desktop Duplication fallback for systems where WGC is unavailable
+- Backend API: accounts, address book, authorization
+- Unattended access with a password (stored only as an Argon2id hash)
+- Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
+- Capturing the Win key and system shortcuts on the viewer side (low-level keyboard hook)
+- Remote control of other monitors (follows the monitor choice above); Pause/Break and browser/launcher keys
+- Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
+- Clipboard sync and file transfer
+- Monitor switching UI and multi-monitor "show all" view
+- [x] macOS, connecting only: portable hashes, apple-crypto, Keychain, file-lock single instance, host features hidden, Cmd as Ctrl ([MACOS.md](MACOS.md)); needs a build and a check on a Mac
+- macOS as a host: ScreenCaptureKit capture, VideoToolbox H.264, CGEvent input, Screen Recording and Accessibility permissions
+- Linux (PipeWire capture, VA-API) port.
+  Risk: WebKitGTK WebRTC support for the viewer on Linux.
+- [ ] Microsoft Store: MSIX package (`src-tauri/msix`), StartupTask autostart, Store updates ([STORE.md](STORE.md)); waiting for the Partner Center identity
+- Signed installers and auto-update
+- Server sessions: retrying `session.request` with the same request id after a reconnect

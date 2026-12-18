@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 242">
+  <!-- Tez Connect mark, colour version. -->
+  <defs>
+    <clipPath id="l"><rect x="-40" y="-40" width="236" height="322"/></clipPath>
+  </defs>
+  <g fill="none" stroke-width="47" stroke-linejoin="round">
+    <path d="M196 60 L24 24 V218 L196 182" stroke="#0E63E6" clip-path="url(#l)"/>
+    <path d="M196 60 L24 24 V218 L196 182" stroke="#4DB5FB" clip-path="url(#l)" transform="matrix(-1 0 0 1 440 0)"/>
+  </g>
+  <rect x="161.5" y="96" width="117" height="50" fill="#0E63E6"/>
+</svg>

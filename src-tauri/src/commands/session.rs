@@ -1,0 +1,107 @@
+//! Remote session commands. The session logic lives in `crate::session`.
+
+use tauri::{AppHandle, State};
+use uuid::Uuid;
+
+use crate::error::{AppError, AppResult};
+use crate::session::{
+    SessionCommand, SessionManager, SessionSnapshot, ViewerReport, WebCandidate, viewer,
+};
+
+/// Largest SDP accepted from the WebView.
+const MAX_SDP_LEN: usize = 32 * 1024;
+
+/// The running session, or the last one that ended (to show how it ended).
+#[tauri::command]
+pub fn get_session(sessions: State<'_, SessionManager>) -> AppResult<Option<SessionSnapshot>> {
+    sessions.current()
+}
+
+/// Starts connecting to a device by Remote ID or IPv4 address.
+#[tauri::command]
+pub fn connect_to_device(app: AppHandle, target: String) -> AppResult<SessionSnapshot> {
+    viewer::start(&app, &target)
+}
+
+/// Host: accept or decline the pending request. `allow_control` (mouse and keyboard)
+/// defaults to off when not given.
+#[tauri::command]
+pub fn respond_to_request(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    accept: bool,
+    allow_control: Option<bool>,
+) -> AppResult<()> {
+    let allow_control = accept && allow_control.unwrap_or(false);
+    tracing::info!(%session_id, accept, allow_control, "connection request answered");
+    sessions.command(session_id, SessionCommand::Respond { accept, allow_control })
+}
+
+/// Host: allow or withdraw mouse and keyboard control during the session.
+#[tauri::command]
+pub fn set_remote_control(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    allowed: bool,
+) -> AppResult<()> {
+    tracing::info!(%session_id, allowed, "remote control changed by the person here");
+    sessions.command(session_id, SessionCommand::SetControl(allowed))
+}
+
+/// Viewer: the WebView's SDP answer.
+#[tauri::command]
+pub fn send_session_answer(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    sdp: String,
+) -> AppResult<()> {
+    if sdp.is_empty() || sdp.len() > MAX_SDP_LEN {
+        return Err(AppError::invalid(
+            "badAnswer",
+            "The video connection description is invalid",
+        ));
+    }
+    sessions.command(session_id, SessionCommand::Answer(sdp))
+}
+
+/// Largest candidate line accepted from the WebView (the server allows 1 KiB).
+const MAX_CANDIDATE_LEN: usize = 1024;
+
+/// Viewer: a candidate the WebView gathered.
+#[tauri::command]
+pub fn send_session_candidate(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    candidate: WebCandidate,
+) -> AppResult<()> {
+    if candidate.candidate.trim().is_empty() || candidate.candidate.len() > MAX_CANDIDATE_LEN {
+        return Err(AppError::invalid("badCandidate", "The connection candidate is invalid"));
+    }
+    sessions.command(session_id, SessionCommand::Candidate(candidate.into()))
+}
+
+/// Viewer: the WebView finished gathering candidates.
+#[tauri::command]
+pub fn send_session_candidates_done(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+) -> AppResult<()> {
+    sessions.command(session_id, SessionCommand::CandidatesDone)
+}
+
+/// Viewer: the WebView's `RTCPeerConnection` connected or failed.
+#[tauri::command]
+pub fn report_viewer_state(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    report: ViewerReport,
+) -> AppResult<()> {
+    sessions.command(session_id, SessionCommand::Viewer(report))
+}
+
+/// Ends (or cancels) the session from this side.
+#[tauri::command]
+pub fn end_session(sessions: State<'_, SessionManager>, session_id: Uuid) -> AppResult<()> {
+    tracing::info!(%session_id, "ending session");
+    sessions.command(session_id, SessionCommand::End)
+}

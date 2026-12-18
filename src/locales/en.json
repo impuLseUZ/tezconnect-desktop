@@ -1,0 +1,529 @@
+{
+  "app": {
+    "name": "Tez Connect",
+    "loading": "Starting Tez Connect…",
+    "loadFailed": "Tez Connect could not load its local data.",
+    "retry": "Try again",
+    "version": "Version {{version}}"
+  },
+  "nav": {
+    "home": "Home",
+    "history": "History",
+    "logs": "Log",
+    "settings": "Settings",
+    "primary": "Main navigation"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "offlineHint": "No local network connection. Check Wi-Fi or Ethernet.",
+    "unavailable": "Unavailable",
+    "connecting": "Connecting",
+    "connectingHint": "Connecting to the Tez Connect server…",
+    "serverOnlineHint": "Connected to the Tez Connect server. Other computers can reach this one by ID.",
+    "lanOnly": "Local network only",
+    "incomingOff": "Incoming off",
+    "incomingOffHint": "Incoming connections are turned off in Settings → Security.",
+    "viewerOnlyHint": "On this system Tez Connect only connects to other computers for now; incoming connections are off."
+  },
+  "time": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "hoursMinutes": "{{h}} h {{m}} min",
+    "minutesSeconds": "{{m}} min {{s}} s",
+    "seconds": "{{s}} s"
+  },
+  "home": {
+    "statusReady": "Ready for connection requests",
+    "statusOffline": "No local network — requests can’t arrive",
+    "checkSharing": "Check screen sharing",
+    "addressHelp": "Enter the other computer’s local IP address. Use this when its ID can’t be found.",
+    "placeholder": "000 000 000",
+    "inputLabel": "ID of the other computer",
+    "addressPlaceholder": "192.168.1.20",
+    "addressLabel": "IP address of the other computer",
+    "connect": "Connect",
+    "byAddress": "Connect by IP address",
+    "byNumber": "Connect by ID",
+    "busy": "A session is in progress. End it before starting another one.",
+    "recent": "Recent connections",
+    "allHistory": "View all",
+    "recentEmpty": "Computers you connect to, or that connect to you, will appear here.",
+    "redial": "Connect to {{id}} again",
+    "yourDevice": "Your device",
+    "yourId": "Your ID",
+    "copyId": "Copy ID",
+    "copied": "Copied",
+    "idHelp": "Give this ID to the person who will connect to you. It doesn’t change.",
+    "connectTitle": "Connect to another device",
+    "connectHelp": "Enter the 9-digit ID shown on the other computer.",
+    "connecting": "Connecting…",
+    "errors": {
+      "digits": "Enter all 9 digits of the ID (entered: {{count}}).",
+      "address": "Enter an IPv4 address such as 192.168.1.20."
+    },
+    "recentEmptyTitle": "No connections yet",
+    "statusConnecting": "Connecting to the server…",
+    "statusLanOnly": "Server unavailable — requests arrive only from this local network",
+    "statusUnavailable": "Connection requests can’t arrive — see Settings",
+    "idHelpLocal": "This ID works on this local network. When Tez Connect reaches the server, this computer gets a permanent ID that works over the internet.",
+    "statusIncomingOff": "Incoming connections are turned off",
+    "duplicate": {
+      "title": "Another computer on the network has this ID",
+      "body": "The computer at {{at}} uses this ID too. This usually happens when Tez Connect data was copied from one computer to another, for example by cloning a disk. A connection by ID may reach either of them.",
+      "newId": "Get a new ID",
+      "confirmTitle": "Get a new ID for this computer?",
+      "confirmBody": "The server will give this computer a new ID; the old one will no longer lead here. Tell the new ID to people who connect to you. The other computer keeps the old ID.",
+      "requested": "A new ID was requested. It will appear in a few seconds."
+    },
+    "statusViewerOnly": "You can connect to other computers",
+    "idHelpViewerOnly": "From this computer you can connect to others. Connecting to this one is not possible yet: screen sharing works on Windows only."
+  },
+  "device": {
+    "copyFailed": "Couldn’t copy the ID",
+    "infoTitle": "This computer",
+    "computerName": "Computer name",
+    "os": "System",
+    "cpu": "Processor",
+    "cpuCores_one": "{{count}} core",
+    "cpuCores_other": "{{count}} cores",
+    "memory": "Memory",
+    "lanAddress": "Local address",
+    "noLanAddress": "Not connected"
+  },
+  "history": {
+    "title": "Connection history",
+    "subtitle": "Stored only on this computer. The last 500 sessions are kept.",
+    "clear": "Clear history",
+    "clearTitle": "Clear connection history?",
+    "clearBody": "All entries ({{count}}) will be removed from this computer. This can’t be undone.",
+    "clearConfirm": "Clear history",
+    "cleared": "History cleared",
+    "cancel": "Cancel",
+    "delete": "Remove entry",
+    "deleted": "Entry removed",
+    "empty": "No sessions yet",
+    "emptyHint": "When you connect to another computer or accept a connection, it is recorded here with its time, duration and result.",
+    "direction": {
+      "outgoing": "Outgoing",
+      "incoming": "Incoming"
+    },
+    "outcome": {
+      "completed": "Completed",
+      "rejected": "Declined",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted"
+    },
+    "unknownName": "Unknown computer",
+    "search": "Search by name or ID",
+    "clearSearch": "Clear search",
+    "filter": {
+      "direction": "Direction",
+      "all": "All",
+      "result": "Result",
+      "anyResult": "Any result"
+    },
+    "shown": "{{count}} of {{total}}",
+    "noMatches": "Nothing matches",
+    "noMatchesHint": "No sessions match the search and filters.",
+    "resetFilters": "Reset filters",
+    "col": {
+      "device": "Device",
+      "when": "Date",
+      "time": "Time",
+      "duration": "Duration",
+      "result": "Result"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Changes are saved as you make them.",
+    "saved": "Saved",
+    "saveFailed": "Could not save the setting",
+    "general": {
+      "title": "General",
+      "computerName": "Computer name",
+      "computerNameHelp": "Shown to people who connect to you. Leave empty to use the Windows name ({{name}}).",
+      "save": "Save",
+      "launchAtStartup": "Launch with Windows",
+      "launchAtStartupHelp": "Start Tez Connect when you sign in, so this computer can receive connection requests.",
+      "startMinimized": "Start in the tray",
+      "startMinimizedHelp": "When launched with Windows, stay in the notification area instead of opening the window.",
+      "closeToTray": "Keep running when the window is closed",
+      "closeToTrayHelp": "Closing the window hides Tez Connect to the notification area. Use Quit in the tray menu to exit.",
+      "macCmdAsCtrl": "Cmd works as Ctrl",
+      "macCmdAsCtrlHelp": "When controlling a Windows computer, Cmd+C, Cmd+V and other Cmd shortcuts work as Ctrl+C, Ctrl+V."
+    },
+    "video": {
+      "quality": "Image quality",
+      "qualityHelp": "Applies to sessions where this computer shares its screen.",
+      "fps": "Frame rate limit",
+      "fpsHelp": "Higher values look smoother but use more CPU and bandwidth. 30 FPS is recommended.",
+      "q": {
+        "auto": "Automatic",
+        "speed": "Prefer speed",
+        "balanced": "Balanced",
+        "quality": "Prefer quality"
+      },
+      "check": "Screen sharing check",
+      "checkHelp": "Open a live preview with frame rate, delay and encoder details.",
+      "checkOpen": "Open check"
+    },
+    "appearance": {
+      "theme": "Theme",
+      "language": "Language",
+      "t": {
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark"
+      }
+    },
+    "security": {
+      "title": "Security",
+      "confirm": "Ask before every incoming connection",
+      "confirmHelp": "Someone at this computer must allow each request. Tez Connect never allows hidden access.",
+      "alwaysOn": "Always on",
+      "allowIncoming": "Allow incoming connections",
+      "allowIncomingHelp": "When off, requests to view this screen are refused at once, without asking. You can still connect to other computers.",
+      "allowControl": "Allow control by default",
+      "allowControlHelp": "On a connection request, “Allow mouse and keyboard control” starts ticked. You still decide for every connection, and you can withdraw control during the session."
+    },
+    "logs": {
+      "folder": "Log folder",
+      "open": "Open folder",
+      "change": "Change…",
+      "reset": "Use default",
+      "restart": "The new folder will be used after Tez Connect restarts."
+    },
+    "about": {
+      "title": "About",
+      "version": "Version",
+      "runtime": "Tauri runtime",
+      "platform": "Platform",
+      "dataFolder": "Data folder",
+      "profile": "Profile"
+    },
+    "network": {
+      "incoming": "Incoming connection requests",
+      "listening": "Listening on port {{port}}. Other computers on this network can find this one by its ID.",
+      "listeningHidden": "Listening on port {{port}}. Finding this computer by ID is unavailable, but connecting by IP address works.",
+      "starting": "Starting…",
+      "startingShort": "Starting",
+      "ready": "Ready",
+      "unavailable": "Unavailable",
+      "port": "Port",
+      "portHelp": "TCP port for connection requests. Applies after Tez Connect restarts; if it is taken, the next free port is used.",
+      "portSaved": "Port saved. It will be used after Tez Connect restarts.",
+      "off": "Off"
+    },
+    "connection": {
+      "title": "Connection"
+    },
+    "server": {
+      "title": "Tez Connect server",
+      "online": "Connected to {{address}}. Other computers can reach this one by ID over the internet.",
+      "connecting": "Connecting…",
+      "badgeOnline": "Connected",
+      "badgeConnecting": "Connecting",
+      "badgeOffline": "Not connected",
+      "reconnect": "Reconnect",
+      "address": "Server address",
+      "addressHelp": "Change it only if your administrator asks. On another server this computer gets a different ID.",
+      "addressSaved": "Server address saved. Connecting…"
+    }
+  },
+  "errors": {
+    "io": "A file could not be read or written.",
+    "data_format": "Stored data is damaged.",
+    "validation": "The value is not valid.",
+    "platform": "Windows reported an error.",
+    "internal": "Something went wrong inside Tez Connect.",
+    "unknown": "Something went wrong.",
+    "keys": {
+      "displayGone": "The selected display is no longer connected.",
+      "remoteIdDigits": "An ID has exactly 9 digits.",
+      "remoteIdLeadingZero": "An ID can’t start with 0.",
+      "sessionEnded": "This session has already ended.",
+      "ownId": "That’s this computer’s own ID. Enter the ID shown on the other computer.",
+      "invalidTarget": "Enter a 9-digit ID or an IPv4 address such as 192.168.1.20.",
+      "sessionBusy": "Another session is in progress. End it first.",
+      "nameTooLong": "A computer name can be at most 64 characters.",
+      "nameControl": "A computer name can’t contain control characters.",
+      "fpsRange": "The frame rate must be between 5 and 60.",
+      "portRange": "The port must be between 1024 and 65535.",
+      "logDirRelative": "Choose a full folder path for logs.",
+      "badAnswer": "The video connection description is not valid.",
+      "serverUrl": "Enter the address like https://go.tezconnect.uz:3477.",
+      "serverUrlInsecure": "The address must start with https://.",
+      "newIdNeedsServer": "New IDs are issued by the Tez Connect server. Wait until it is connected and try again.",
+      "startupDisabledByUser": "Starting Tez Connect at sign-in is turned off in Task Manager. Turn it on there: Task Manager → Startup apps.",
+      "startupByPolicy": "Starting at sign-in is not allowed by your organization's policy."
+    }
+  },
+  "preview": {
+    "title": "Check screen sharing",
+    "subtitle": "See your screen exactly as a remote viewer will receive it: captured, compressed and decoded on this computer.",
+    "display": "Display",
+    "primary": "primary",
+    "start": "Start check",
+    "stop": "Stop",
+    "starting": "Starting capture…",
+    "emptyTitle": "Nothing is being captured",
+    "emptyHint": "Start the check to capture this screen. Nothing leaves this computer.",
+    "unsupported": "This version of WebView2 cannot decode video. Update Microsoft Edge WebView2 Runtime.",
+    "monitorDisconnected": "The display was disconnected or switched off. Choose another display and start again.",
+    "decodeError": "The picture could not be decoded: {{message}}",
+    "scale": "Image scale",
+    "fit": "Fit",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen (Esc)",
+    "statsTitle": "Performance",
+    "statsEmpty": "Figures appear once capture starts.",
+    "hardware": "Hardware encoder",
+    "software": "Software encoder",
+    "resolution": "Resolution",
+    "codec": "Codec",
+    "captureFps": "Captured FPS",
+    "captureFpsHint": "Windows delivers a frame only when something on screen changes, so a still screen shows a low number.",
+    "encodeFps": "Encoded FPS",
+    "shownFps": "Shown FPS",
+    "bitrate": "Bitrate",
+    "latency": "Encode delay",
+    "latencyHint": "Time from capturing a frame to having it compressed. Network delay is added during a real session.",
+    "cpu": "Tez Connect CPU",
+    "memory": "Tez Connect memory",
+    "mirrorNote": "The preview shows this window inside itself — a repeating picture is expected when you capture the screen Tez Connect is on."
+  },
+  "session": {
+    "request": {
+      "eyebrow": "Incoming request",
+      "title": "{{name}} wants to view your screen",
+      "unknownName": "A computer on your network",
+      "countdown": "Declined automatically in {{seconds}} s",
+      "left": "{{seconds}} s",
+      "accept": "Allow",
+      "decline": "Decline",
+      "sees": "Everything on this screen will be visible until either of you ends the session.",
+      "noControl": "Your mouse and keyboard can’t be controlled.",
+      "allowControl": "Allow mouse and keyboard control",
+      "controlOn": "They will be able to use your mouse and keyboard. You can withdraw this at any moment with the button on the bar at the top of the window."
+    },
+    "host": {
+      "sharing": "{{who}} is viewing your screen",
+      "connecting": "Connecting {{who}}…",
+      "duration": "Session time",
+      "end": "End session",
+      "ended": "Screen sharing ended",
+      "endedBy": "{{who}} ended the session",
+      "allowControl": "Allow control",
+      "denyControl": "Withdraw control",
+      "controlOnHint": "Can use your mouse and keyboard",
+      "controlOffHint": "Only watching, cannot control"
+    },
+    "viewer": {
+      "eyebrow": "Connecting to",
+      "endedEyebrow": "Session over",
+      "progress": "Connection progress",
+      "step": {
+        "resolving": "Finding the device",
+        "connecting": "Connecting",
+        "awaitingApproval": "Waiting for approval",
+        "negotiating": "Establishing a secure connection"
+      },
+      "cancel": "Cancel",
+      "home": "Back to Home",
+      "retry": "Try again",
+      "end": "End session",
+      "stats": "Connection details",
+      "firstPicture": "Waiting for the first picture…",
+      "lasted": "The session lasted {{duration}}.",
+      "statsEmpty": "Figures appear once the picture arrives.",
+      "stepHint": {
+        "resolving": "Looking for this ID on your local network.",
+        "connecting": "Reaching {{name}}.",
+        "awaitingApproval": "Someone at {{name}} has to allow the connection on that screen.",
+        "negotiating": "Setting up an encrypted video connection.",
+        "connectingServer": "Sending the request through the Tez Connect server."
+      },
+      "viewOnly": "View only",
+      "viewOnlyHint": "The owner of the computer has not allowed control.",
+      "connected": "Connected",
+      "closeStats": "Close connection details",
+      "control": "Control",
+      "controlHint": "Your mouse and keyboard control the remote computer. Win, Alt+Tab and Ctrl+Alt+Del are not passed on.",
+      "controlGranted": "The owner of the computer allowed control",
+      "controlRevoked": "The owner of the computer withdrew control",
+      "exitFullscreen": "Exit full screen",
+      "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected."
+    },
+    "stats": {
+      "fps": "Frames per second",
+      "rtt": "Round trip",
+      "loss": "Packet loss",
+      "buffer": "Buffer delay",
+      "dropped": "Dropped frames",
+      "decoder": "Decoder"
+    },
+    "end": {
+      "localEnded": {
+        "title": "Session ended",
+        "hint": "You ended the session."
+      },
+      "remoteEnded": {
+        "title": "Session ended",
+        "hint": "The other computer ended the session."
+      },
+      "declined": {
+        "title": "Request declined",
+        "hint": "The person at the other computer declined the connection."
+      },
+      "timeout": {
+        "title": "No answer",
+        "hint": "Nobody accepted the request within 30 seconds. Ask them to watch for the request and try again."
+      },
+      "busy": {
+        "title": "The device is busy",
+        "hint": "It is already in another session or has a pending request. Try again later."
+      },
+      "wrongId": {
+        "title": "Different device",
+        "hint": "The computer at that address has a different ID. Check the ID or address."
+      },
+      "incompatible": {
+        "title": "Different Tez Connect version",
+        "hint": "Update Tez Connect on both computers to the same version."
+      },
+      "cancelled": {
+        "title": "Request cancelled",
+        "hint": "The connection request was withdrawn."
+      },
+      "notFound": {
+        "title": "Device not found",
+        "hint": "No computer with this ID answered on your network. Check that Tez Connect is running there and that both computers are on the same network, or connect by IP address."
+      },
+      "unreachable": {
+        "title": "Device not reachable",
+        "hint": "The computer did not accept the connection. Check that Tez Connect is running there and that Windows Firewall allows it."
+      },
+      "connectionLost": {
+        "title": "Connection lost",
+        "hint": "The network connection to the other computer was interrupted."
+      },
+      "error": {
+        "title": "Connection failed"
+      },
+      "noDirectPath": {
+        "title": "No direct connection",
+        "hint": "The computers found each other, but video couldn’t get through. A firewall or the network may be blocking it — check that Windows Firewall allows Tez Connect on both computers."
+      },
+      "viewerNoResponse": {
+        "title": "The viewer didn’t respond",
+        "hint": "The connecting computer didn’t start the video connection."
+      },
+      "noOffer": {
+        "title": "Video didn’t start",
+        "hint": "The other computer accepted but didn’t start the video connection. Try again."
+      },
+      "hostStartFailed": {
+        "title": "The other computer couldn’t share its screen",
+        "hint": "Details are in the Tez Connect log on that computer."
+      },
+      "answerFailed": {
+        "title": "This window couldn’t start the video",
+        "hint": "Restart Tez Connect and try again."
+      },
+      "displayDisconnected": {
+        "title": "The shared display was disconnected",
+        "hint": "The display was unplugged or switched off."
+      },
+      "discoveryUnavailable": {
+        "title": "IDs can’t be looked up",
+        "hint": "Network discovery isn’t running on this computer. Connect by IP address instead."
+      },
+      "offline": {
+        "title": "The computer is offline",
+        "hint": "No computer with this ID is online right now. Check the ID and that Tez Connect is running on that computer and connected to the internet."
+      },
+      "incomingDisabled": {
+        "title": "Connections are turned off",
+        "hint": "That computer doesn’t accept connection requests. Ask its user to turn on “Allow incoming connections” in Tez Connect settings."
+      },
+      "rateLimited": {
+        "title": "Too many attempts",
+        "hint": "Wait a minute, then try again."
+      },
+      "tooManySessions": {
+        "title": "Too many sessions",
+        "hint": "This computer already has as many sessions as allowed. End one of them and try again."
+      },
+      "terminated": {
+        "title": "The session was ended by the server",
+        "hint": "Sessions last up to 24 hours, and an administrator can end them. Connect again if you still need to."
+      }
+    },
+    "quality": {
+      "good": "Good connection",
+      "fair": "Fair connection",
+      "poor": "Weak connection",
+      "unknown": "Measuring connection quality…"
+    },
+    "verify": {
+      "label": "Code",
+      "hint": "Verification code. Compare it with the person at the other computer, by phone or messenger. Matching codes mean nobody intercepted the connection."
+    },
+    "version": {
+      "mineOlder": "You have Tez Connect {{mine}}, the other side has {{theirs}}. Update Tez Connect: some features may not work.",
+      "theirsOlder": "The other side has an older Tez Connect ({{theirs}}; you have {{mine}}). Ask them to update: control or the verification code may not work.",
+      "theirsUnknown": "The other side uses an older Tez Connect. Ask them to update: some features may not work.",
+      "peer": "Other side's version"
+    }
+  },
+  "server": {
+    "problem": {
+      "network": "No connection to the server. Tez Connect keeps trying.",
+      "certificate": "The server’s security certificate isn’t valid, so Tez Connect won’t connect. Check the server address and this computer’s date and time.",
+      "rateLimited": "Too many attempts from this network. Tez Connect will try again shortly.",
+      "rejected": "The server refused the request. Tez Connect will try again; details are in the log.",
+      "blocked": "This computer is blocked on the server. Contact your administrator.",
+      "enrollmentKey": "The server accepts only computers with a registration key, and this build doesn’t have one. Contact your administrator.",
+      "superseded": "Tez Connect with this ID was started elsewhere, so this copy disconnected. Press Reconnect to use it here.",
+      "deleted": "This computer was removed from the server. Press Reconnect to register it again with a new ID.",
+      "storage": "The sign-in couldn’t be saved securely on this computer. Details are in the log.",
+      "invalidAddress": "The server address in Settings isn’t valid."
+    }
+  },
+  "logs": {
+    "title": "Log",
+    "subtitle": "Technical records of Tez Connect on this computer. They help find out why a connection failed. The log holds no passwords.",
+    "copy": "Copy all",
+    "copyShown": "Copy shown",
+    "copied_one": "Copied {{count}} line",
+    "copied_other": "Copied {{count}} lines",
+    "copyFailed": "Could not copy to the clipboard",
+    "openFolder": "Open folder",
+    "search": "Search the log",
+    "clearSearch": "Clear search",
+    "levelLabel": "Which records to show",
+    "levelAll": "All",
+    "levelImportant": "Warnings and errors · {{count}}",
+    "truncated": "last {{count}} lines",
+    "noMatches": "No lines match this filter.",
+    "toLatest": "Jump to latest",
+    "empty": "The log is empty so far",
+    "emptyHint": "Records appear as Tez Connect works: the server connection, sessions, errors."
+  },
+  "update": {
+    "available": "Version {{version}} is available",
+    "download": "Download",
+    "downloadVersion": "Download {{version}}",
+    "requiredTitle": "This version of Tez Connect is out of date",
+    "requiredBody": "Update to version {{version}}: connections may not work with the old one.",
+    "title": "Updates",
+    "upToDate": "You have the latest version ({{version}}).",
+    "newer": "Version {{latest}} is available; you have {{current}}.",
+    "check": "Check",
+    "checking": "Checking…",
+    "openFailed": "Could not open the download page"
+  }
+}

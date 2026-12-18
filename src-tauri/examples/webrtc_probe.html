@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NexDesk WebRTC probe</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #0b0d10; color: #c9d1db; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; }
+  button { font: inherit; padding: 6px 14px; }
+  video { display: block; width: 100%; max-height: calc(100vh - 90px); object-fit: contain; background: #000; }
+  pre { margin: 0; padding: 6px 14px; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header><button id="start">Start</button><span id="state">idle</span></header>
+<video id="video" autoplay muted playsinline></video>
+<pre id="stats"></pre>
+<script>
+// Mirrors src/lib/viewerPeer.ts so the probe tests the same viewer behaviour.
+const $ = (id) => document.getElementById(id);
+window.probe = { state: "idle", stats: null, error: null };
+function setState(s) { window.probe.state = s; $("state").textContent = s; }
+function strip(sdp) {
+  return sdp.split(/\r\n/).filter((l) => !(l.startsWith("a=candidate:") && /\s[0-9a-f-]+\.local\s/i.test(l))).join("\r\n");
+}
+function gathered(pc) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((r) => {
+    const t = setTimeout(r, 2500);
+    pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } });
+  });
+}
+$("start").onclick = async () => {
+  $("start").disabled = true;
+  try {
+    setState("asking for offer");
+    const offer = await (await fetch("/offer", { method: "POST" })).text();
+    const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: "max-bundle" });
+    window.probe.pc = pc;
+    pc.ontrack = (e) => {
+      try { e.receiver.jitterBufferTarget = 0; } catch { e.receiver.playoutDelayHint = 0; }
+      $("video").srcObject = e.streams[0] || new MediaStream([e.track]);
+    };
+    pc.onconnectionstatechange = () => setState(pc.connectionState);
+    await pc.setRemoteDescription({ type: "offer", sdp: offer });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await gathered(pc);
+    const res = await fetch("/answer", { method: "POST", body: strip(pc.localDescription.sdp) });
+    if (!res.ok) throw new Error(await res.text());
+    setState("answer sent");
+    let prev = null;
+    setInterval(async () => {
+      const report = await pc.getStats();
+      let inb = null, pairId = null;
+      report.forEach((s) => {
+        if (s.type === "inbound-rtp" && s.kind === "video") inb = s;
+        if (s.type === "transport" && s.selectedCandidatePairId) pairId = s.selectedCandidatePairId;
+      });
+      if (!inb) return;
+      const pair = pairId ? report.get(pairId) : null;
+      const out = {
+        fps: inb.framesPerSecond || 0, width: inb.frameWidth || 0, height: inb.frameHeight || 0,
+        decoder: inb.decoderImplementation || null, codec: inb.codecId ? report.get(inb.codecId)?.mimeType : null,
+        framesDecoded: inb.framesDecoded || 0, framesDropped: inb.framesDropped || 0,
+        packetsLost: inb.packetsLost || 0, nacks: inb.nackCount || 0, plis: inb.pliCount || 0,
+        rttMs: pair && pair.currentRoundTripTime != null ? pair.currentRoundTripTime * 1000 : null,
+        bitrateKbps: 0, bufferMs: null,
+      };
+      if (prev) {
+        const dt = (inb.timestamp - prev.timestamp) / 1000;
+        out.bitrateKbps = ((inb.bytesReceived - prev.bytesReceived) * 8) / 1000 / dt;
+        const em = inb.jitterBufferEmittedCount - prev.jitterBufferEmittedCount;
+        if (em > 0) out.bufferMs = ((inb.jitterBufferDelay - prev.jitterBufferDelay) / em) * 1000;
+      }
+      prev = inb;
+      window.probe.stats = out;
+      $("stats").textContent = JSON.stringify(out);
+    }, 1000);
+  } catch (e) {
+    window.probe.error = String(e);
+    setState("error: " + e);
+  }
+};
+</script>
+</body>
+</html>

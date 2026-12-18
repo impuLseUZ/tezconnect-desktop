@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.vite/
+src-tauri/target/
+src-tauri/gen/schemas/
+.env
+.env.*
+.claude/settings.local.json
