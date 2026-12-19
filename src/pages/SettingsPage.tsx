@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { FolderOpen, Lock, MonitorPlay, RotateCw } from "lucide-react";
+import { ChevronDown, FolderOpen, Lock, MonitorPlay, RotateCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,25 @@ function Section({ id, title, children }: { id: SectionId; title: string; childr
       </h2>
       <div className="mt-1 divide-y divide-border border-y border-border">{children}</div>
     </section>
+  );
+}
+
+/** Rows few people need, folded away so they are not changed by accident. */
+function Advanced({ title, help, children }: { title: string; help: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0">
+          <div className="text-[13.5px] font-medium">{title}</div>
+          <div className="mt-0.5 max-w-[56ch] text-[12.5px] leading-relaxed text-muted">{help}</div>
+        </div>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted transition-transform duration-120 group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden
+        />
+      </summary>
+      <div className="divide-y divide-border border-t border-border pl-4">{children}</div>
+    </details>
   );
 }
 
@@ -382,29 +401,6 @@ export function SettingsPage() {
               </div>
             }
           />
-          <Row
-            label={t("settings.server.address")}
-            htmlFor="server-url"
-            help={t("settings.server.addressHelp")}
-            control={
-              <div className="flex gap-2">
-                <Input
-                  id="server-url"
-                  className="tech w-[260px]"
-                  value={serverUrl}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(e) => setServerUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && serverDirty) void saveServerUrl();
-                  }}
-                />
-                <Button variant="secondary" disabled={!serverDirty || !serverUrl.trim()} onClick={() => void saveServerUrl()}>
-                  {t("settings.general.save")}
-                </Button>
-              </div>
-            }
-          />
           {canHost && (
             <>
               <Row
@@ -441,6 +437,33 @@ export function SettingsPage() {
                   </Button>
                 }
               />
+            </>
+          )}
+          <Advanced title={t("settings.connection.advanced")} help={t("settings.connection.advancedHelp")}>
+            <Row
+              label={t("settings.server.address")}
+              htmlFor="server-url"
+              help={t("settings.server.addressHelp")}
+              control={
+                <div className="flex gap-2">
+                  <Input
+                    id="server-url"
+                    className="tech w-[260px]"
+                    value={serverUrl}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(e) => setServerUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && serverDirty) void saveServerUrl();
+                    }}
+                  />
+                  <Button variant="secondary" disabled={!serverDirty || !serverUrl.trim()} onClick={() => void saveServerUrl()}>
+                    {t("settings.general.save")}
+                  </Button>
+                </div>
+              }
+            />
+            {canHost && (
               <Row
                 label={t("settings.network.port")}
                 htmlFor="lan-port"
@@ -461,8 +484,8 @@ export function SettingsPage() {
                   </div>
                 }
               />
-            </>
-          )}
+            )}
+          </Advanced>
         </Section>
 
         <Section id="about" title={t("settings.about.title")}>

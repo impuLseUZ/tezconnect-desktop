@@ -218,7 +218,9 @@
       "off": "Off"
     },
     "connection": {
-      "title": "Connection"
+      "title": "Connection",
+      "advanced": "Advanced",
+      "advancedHelp": "Server address and port. Change them only if support asks you to."
     },
     "server": {
       "title": "Tez Connect server",
@@ -229,7 +231,7 @@
       "badgeOffline": "Not connected",
       "reconnect": "Reconnect",
       "address": "Server address",
-      "addressHelp": "Change it only if your administrator asks. On another server this computer gets a different ID.",
+      "addressHelp": "On another server this computer gets a different ID.",
       "addressSaved": "Server address saved. Connecting…"
     }
   },
