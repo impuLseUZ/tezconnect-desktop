@@ -20,6 +20,8 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What this build supports on the `input` channel, sent in the hello (for the logs
 /// and future decisions; unknown names are ignored).
 pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused"];
+/// Added to the host's hello on a Mac, so a viewer on Windows can send its Ctrl as Cmd.
+pub const MAC_HOST_FEATURE: &str = "macHost";
 /// One wheel notch in Windows units (`WHEEL_DELTA`).
 pub const WHEEL_NOTCH: i32 = 120;
 /// Wheel movement per message is capped at this many notches.
@@ -79,9 +81,13 @@ pub enum HostMessage {
 impl HostMessage {
     /// This build's hello.
     pub fn hello() -> Self {
+        let mut features: Vec<String> = FEATURES.iter().map(|f| f.to_string()).collect();
+        if cfg!(target_os = "macos") {
+            features.push(MAC_HOST_FEATURE.to_string());
+        }
         HostMessage::Hello {
             app: APP_VERSION.to_string(),
-            features: FEATURES.iter().map(|f| f.to_string()).collect(),
+            features,
         }
     }
 }

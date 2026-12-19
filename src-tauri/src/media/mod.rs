@@ -1,4 +1,4 @@
-//! Media pipeline: capture → GPU colour conversion → H.264 encoding → sink.
+//! Media pipeline: capture → colour conversion → H.264 encoding → sink.
 //!
 //! The pipeline runs on its own OS thread and never blocks the UI or the async runtime.
 //! Consumers implement [`MediaSink`]: the stage-2 local preview streams frames to the
@@ -8,6 +8,9 @@ pub mod stats;
 
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "macos")]
+mod macos;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -118,24 +121,28 @@ impl Drop for PipelineHandle {
 
 /// Starts capturing and encoding on a dedicated thread.
 pub fn start(config: PipelineConfig, sink: impl MediaSink) -> AppResult<PipelineHandle> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let control = Arc::new(PipelineControl::default());
         let thread_control = Arc::clone(&control);
+        #[cfg(windows)]
+        let body = move || windows::run(config, sink, thread_control);
+        #[cfg(target_os = "macos")]
+        let body = move || macos::run(config, sink, thread_control);
         let thread = std::thread::Builder::new()
             .name("nexdesk-media".into())
-            .spawn(move || windows::run(config, sink, thread_control))
+            .spawn(body)
             .map_err(|e| AppError::Internal(format!("cannot start media thread: {e}")))?;
         Ok(PipelineHandle {
             control,
             thread: Some(thread),
         })
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (config, sink);
         Err(AppError::Platform(
-            "Screen capture is available on Windows only in this version".into(),
+            "Screen capture is not available on this platform".into(),
         ))
     }
 }
@@ -146,10 +153,14 @@ pub fn monitors() -> AppResult<Vec<MonitorInfo>> {
     {
         crate::capture::windows::monitors::enumerate()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::capture::macos::monitors()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Err(AppError::Platform(
-            "Screen capture is available on Windows only in this version".into(),
+            "Screen capture is not available on this platform".into(),
         ))
     }
 }

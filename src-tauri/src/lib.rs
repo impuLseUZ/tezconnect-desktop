@@ -79,6 +79,8 @@ pub fn run() {
             commands::app::pick_log_dir,
             commands::app::read_log,
             commands::app::log_ui_event,
+            commands::app::get_host_permissions,
+            commands::app::request_host_permission,
             commands::device::get_device_overview,
             commands::device::validate_remote_id,
             commands::settings::get_settings,

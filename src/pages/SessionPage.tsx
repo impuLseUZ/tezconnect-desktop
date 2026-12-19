@@ -23,7 +23,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useNow } from "@/hooks/useNow";
 import { usePeerVersionNotice } from "@/hooks/usePeerVersionNotice";
 import { formatBitrate, formatClock, formatDuration, formatRemoteId } from "@/lib/format";
-import { isMacViewer, RemoteInput } from "@/lib/remoteInput";
+import { isMacViewer, keyMode, RemoteInput } from "@/lib/remoteInput";
 import { viewerConnection } from "@/lib/viewerConnection";
 import type { ViewerStats } from "@/lib/viewerPeer";
 import { cn } from "@/lib/utils";
@@ -252,7 +252,9 @@ function SignalBars({ level }: { level: Quality }) {
 
 function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const { t } = useTranslation();
-  const { stream, stats, controlAllowed, inputRefused, peerVersion } = useViewerConnection();
+  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac } = useViewerConnection();
+  const peerMacRef = useRef(peerMac);
+  peerMacRef.current = peerMac;
   usePeerVersionNotice(snapshot.id, snapshot.connectedAtMs, peerVersion);
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -290,7 +292,8 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
         stage,
         video,
         contain: () => scaleRef.current === "fit",
-        cmdAsCtrl: () => mac && (useSettingsStore.getState().settings?.macCmdAsCtrl ?? true),
+        keyMode: () =>
+          keyMode(mac, peerMacRef.current, useSettingsStore.getState().settings?.macCmdAsCtrl ?? true),
       },
       viewerConnection.sendInput,
     );
@@ -306,7 +309,8 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   }, [controlAllowed, t]);
 
   useEffect(() => {
-    if (inputRefused > 0) toast.warning(t("session.viewer.inputRefused"), { id: "input-refused", duration: 8000 });
+    if (inputRefused > 0)
+      toast.warning(t(peerMacRef.current ? "session.viewer.inputRefusedMac" : "session.viewer.inputRefused"), { id: "input-refused", duration: 8000 });
   }, [inputRefused, t]);
 
   const toggleFullscreen = useCallback(async (on: boolean) => {

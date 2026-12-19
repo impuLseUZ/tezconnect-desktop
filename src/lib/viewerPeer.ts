@@ -35,8 +35,8 @@ export interface ViewerPeerHandlers {
   onControl?: (allowed: boolean) => void;
   /** Windows on the host refused the input sent (lock screen, UAC, elevated window, RDP). */
   onInputRefused?: () => void;
-  /** The host introduced itself: its Tez Connect version. */
-  onPeerHello?: (app: string) => void;
+  /** The host introduced itself: its Tez Connect version, and whether it is a Mac. */
+  onPeerHello?: (app: string, macHost: boolean) => void;
 }
 
 /** Label of the host's data channel for remote control. */
@@ -102,7 +102,13 @@ export function isHiddenCandidate(line: string): boolean {
   return /\s[0-9a-f-]+\.local\s/i.test(line);
 }
 
-export type HostMessage = { t: "control"; allowed: boolean } | { t: "inputRefused" } | { t: "hello"; app: string };
+export type HostMessage =
+  | { t: "control"; allowed: boolean }
+  | { t: "inputRefused" }
+  | { t: "hello"; app: string; macHost: boolean };
+
+/** Hello feature of a Mac host (src-tauri/src/input/protocol.rs `MAC_HOST_FEATURE`). */
+const MAC_HOST_FEATURE = "macHost";
 
 /** A message from the host on the `input` channel; null for anything unknown. */
 export function parseHostMessage(text: string): HostMessage | null {
@@ -110,8 +116,11 @@ export function parseHostMessage(text: string): HostMessage | null {
     const m = JSON.parse(text) as { t?: unknown; allowed?: unknown };
     if (m.t === "control" && typeof m.allowed === "boolean") return { t: "control", allowed: m.allowed };
     if (m.t === "inputRefused") return { t: "inputRefused" };
-    const app = (m as { app?: unknown }).app;
-    if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) return { t: "hello", app };
+    const { app, features } = m as { app?: unknown; features?: unknown };
+    if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) {
+      const macHost = Array.isArray(features) && features.includes(MAC_HOST_FEATURE);
+      return { t: "hello", app, macHost };
+    }
     return null;
   } catch {
     return null;
@@ -221,7 +230,7 @@ export class ViewerPeer {
         const message = parseHostMessage(e.data);
         if (message?.t === "control") handlers.onControl?.(message.allowed);
         else if (message?.t === "inputRefused") handlers.onInputRefused?.();
-        else if (message?.t === "hello") handlers.onPeerHello?.(message.app);
+        else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost);
       });
       channel.addEventListener("close", () => {
         if (this.input === channel) this.input = null;

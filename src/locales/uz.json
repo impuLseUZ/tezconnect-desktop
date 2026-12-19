@@ -76,8 +76,18 @@
       "confirmBody": "Server bu kompyuterga yangi ID beradi, eskisi endi bu yerga olib kelmaydi. Yangi IDni sizga ulanadiganlarga ayting. Boshqa kompyuter eski IDni saqlab qoladi.",
       "requested": "Yangi ID soʻraldi. U bir necha soniyada paydo boʻladi."
     },
+    "macPermissions": {
+      "title": "Bu Mac kompyuteriga ulanish mumkin boʻlishi uchun ruxsat bering",
+      "screen": "Ekranni yozib olish",
+      "screenHelp": "bu ekranni koʻrsatish uchun",
+      "accessibility": "Universal kirish",
+      "accessibilityHelp": "ulangan odamning sichqoncha va klaviaturasi bu yerda ishlashi uchun",
+      "allow": "Ruxsat berish",
+      "granted": "Ruxsat berilgan",
+      "note": "macOS bir marta soʻraydi. Oyna chiqmasa, «Tizim sozlamalari» ochiladi — u yerda Tez Connectni yoqing. «Ekranni yozib olish»ga ruxsat berilgach, macOS Tez Connectni qayta ishga tushirishni soʻrashi mumkin."
+    },
     "statusViewerOnly": "Boshqa kompyuterlarga ulanish mumkin",
-    "idHelpViewerOnly": "Bu kompyuterdan boshqalarga ulanish mumkin. Uning oʻziga hozircha ulanib boʻlmaydi: ekranni uzatish faqat Windowsda ishlaydi."
+    "idHelpViewerOnly": "Bu kompyuterdan boshqalarga ulanish mumkin. Uning oʻziga hozircha ulanib boʻlmaydi: ekranni uzatish Windows va macOSda ishlaydi."
   },
   "device": {
     "copyFailed": "IDni nusxalab boʻlmadi",
@@ -355,7 +365,8 @@
       "controlGranted": "Kompyuter egasi boshqarishga ruxsat berdi",
       "controlRevoked": "Kompyuter egasi boshqarishni taqiqladi",
       "exitFullscreen": "Toʻliq ekrandan chiqish",
-      "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan."
+      "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan.",
+      "inputRefusedMac": "Mac kiritishni qabul qilmayapti: u yerda Tez Connectga «Tizim sozlamalari → Maxfiylik va xavfsizlik → Universal kirish»da ruxsat berilmagan. Mac oldidagi odam buni Tez Connect bosh sahifasida yoqishi mumkin."
     },
     "stats": {
       "fps": "Kadr/soniya",

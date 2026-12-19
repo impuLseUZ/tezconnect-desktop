@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useAvailability } from "@/hooks/useAvailability";
 import { useCopyId } from "@/hooks/useCopyId";
+import { MacPermissions } from "@/components/home/MacPermissions";
 import { formatRemoteId } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/services/ipc";
@@ -54,6 +55,7 @@ export function YourDevice({ overview }: { overview: DeviceOverview }) {
       <p className="mt-1.5 max-w-[42ch] text-[13px] leading-relaxed text-muted">
         {t(!overview.canHost ? "home.idHelpViewerOnly" : overview.remoteIdSource === "server" ? "home.idHelp" : "home.idHelpLocal")}
       </p>
+      {overview.canHost && <MacPermissions />}
       {overview.lan.duplicateIdAt.length > 0 && <DuplicateIdWarning at={overview.lan.duplicateIdAt} />}
     </section>
   );

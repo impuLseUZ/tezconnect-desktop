@@ -83,14 +83,30 @@ export function isMacViewer(): boolean {
 }
 
 /**
- * The key to send for a physical key: with `cmdAsCtrl` the Mac's Cmd keys become Ctrl,
- * so Cmd+C copies on a Windows computer as Ctrl+C would.
+ * How modifier keys travel:
+ * - `cmdAsCtrl`: a Mac viewing a PC — Cmd is sent as Ctrl, so Cmd+C copies there.
+ * - `ctrlAsCmd`: a PC viewing a Mac — Ctrl and the Windows key swap places, so Ctrl+C
+ *   copies on the Mac and the Windows key still reaches the Mac's Ctrl.
+ * - `asIs`: same kind of computer on both sides.
  */
-export function remoteCode(code: string, cmdAsCtrl: boolean): string {
-  if (!cmdAsCtrl) return code;
-  if (code === "MetaLeft") return "ControlLeft";
-  if (code === "MetaRight") return "ControlRight";
-  return code;
+export type KeyMode = "asIs" | "cmdAsCtrl" | "ctrlAsCmd";
+
+/** The mode for this viewer and host; `cmdAsCtrl` is the Mac viewer's setting. */
+export function keyMode(macViewer: boolean, macHost: boolean, cmdAsCtrl: boolean): KeyMode {
+  if (macViewer === macHost) return "asIs";
+  if (macHost) return "ctrlAsCmd";
+  return cmdAsCtrl ? "cmdAsCtrl" : "asIs";
+}
+
+const SWAPS: Record<Exclude<KeyMode, "asIs">, Record<string, string>> = {
+  cmdAsCtrl: { MetaLeft: "ControlLeft", MetaRight: "ControlRight" },
+  ctrlAsCmd: { ControlLeft: "MetaLeft", ControlRight: "MetaRight", MetaLeft: "ControlLeft", MetaRight: "ControlRight" },
+};
+
+/** The key to send for a physical key (`KeyboardEvent.code`). */
+export function remoteCode(code: string, mode: KeyMode): string {
+  if (mode === "asIs") return code;
+  return SWAPS[mode][code] ?? code;
 }
 
 /** Keys the viewer keeps for itself even while controlling. */
@@ -105,8 +121,8 @@ interface Target {
   video: HTMLVideoElement;
   /** Whether the picture is letterboxed ("fit") rather than shown at 100 %. */
   contain: () => boolean;
-  /** Mac viewer: send Cmd as Ctrl. */
-  cmdAsCtrl?: () => boolean;
+  /** How modifier keys travel (Cmd and Ctrl between a Mac and a PC). */
+  keyMode?: () => KeyMode;
 }
 
 /**
@@ -217,7 +233,7 @@ export class RemoteInput {
     // Everything else belongs to the remote computer (Tab, Esc, Ctrl+W, …).
     e.preventDefault();
     e.stopPropagation();
-    const code = remoteCode(e.code, this.target.cmdAsCtrl?.() ?? false);
+    const code = remoteCode(e.code, this.target.keyMode?.() ?? "asIs");
     if (down) {
       this.held.add(`k:${code}`);
     } else if (!this.held.delete(`k:${code}`)) {

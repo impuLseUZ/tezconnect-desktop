@@ -79,7 +79,9 @@ describe("parseHostMessage", () => {
 
 describe("host hello", () => {
   it("reads the host's version and refuses odd ones", () => {
-    expect(parseHostMessage('{"t":"hello","app":"0.2.0","features":["control"]}')).toEqual({ t: "hello", app: "0.2.0" });
+    expect(parseHostMessage('{"t":"hello","app":"0.2.0","features":["control"]}')).toEqual({ t: "hello", app: "0.2.0", macHost: false });
+    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":["control","macHost"]}')).toEqual({ t: "hello", app: "0.3.0", macHost: true });
+    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":"macHost"}')).toEqual({ t: "hello", app: "0.3.0", macHost: false });
     expect(parseHostMessage('{"t":"hello","app":"0 2"}')).toBeNull();
     expect(parseHostMessage('{"t":"hello"}')).toBeNull();
   });
@@ -88,9 +90,24 @@ describe("host hello", () => {
 describe("Cmd as Ctrl", () => {
   it("turns the Mac's Cmd keys into Ctrl only when asked", async () => {
     const { remoteCode } = await import("@/lib/remoteInput");
-    expect(remoteCode("MetaLeft", true)).toBe("ControlLeft");
-    expect(remoteCode("MetaRight", true)).toBe("ControlRight");
-    expect(remoteCode("KeyC", true)).toBe("KeyC");
-    expect(remoteCode("MetaLeft", false)).toBe("MetaLeft");
+    expect(remoteCode("MetaLeft", "cmdAsCtrl")).toBe("ControlLeft");
+    expect(remoteCode("MetaRight", "cmdAsCtrl")).toBe("ControlRight");
+    expect(remoteCode("ControlLeft", "cmdAsCtrl")).toBe("ControlLeft");
+    expect(remoteCode("KeyC", "cmdAsCtrl")).toBe("KeyC");
+    expect(remoteCode("MetaLeft", "asIs")).toBe("MetaLeft");
+    expect(remoteCode("ControlLeft", "ctrlAsCmd")).toBe("MetaLeft");
+    expect(remoteCode("ControlRight", "ctrlAsCmd")).toBe("MetaRight");
+    expect(remoteCode("MetaLeft", "ctrlAsCmd")).toBe("ControlLeft");
+    expect(remoteCode("KeyC", "ctrlAsCmd")).toBe("KeyC");
+  });
+
+  it("picks the key mode from both sides", async () => {
+    const { keyMode } = await import("@/lib/remoteInput");
+    expect(keyMode(false, false, true)).toBe("asIs");
+    expect(keyMode(true, true, true)).toBe("asIs");
+    expect(keyMode(false, true, true)).toBe("ctrlAsCmd");
+    expect(keyMode(false, true, false)).toBe("ctrlAsCmd");
+    expect(keyMode(true, false, true)).toBe("cmdAsCtrl");
+    expect(keyMode(true, false, false)).toBe("asIs");
   });
 });

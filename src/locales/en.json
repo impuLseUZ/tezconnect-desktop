@@ -76,8 +76,18 @@
       "confirmBody": "The server will give this computer a new ID; the old one will no longer lead here. Tell the new ID to people who connect to you. The other computer keeps the old ID.",
       "requested": "A new ID was requested. It will appear in a few seconds."
     },
+    "macPermissions": {
+      "title": "Allow access so others can connect to this Mac",
+      "screen": "Screen Recording",
+      "screenHelp": "to show this screen",
+      "accessibility": "Accessibility",
+      "accessibilityHelp": "for the other person's mouse and keyboard to work here",
+      "allow": "Allow",
+      "granted": "Allowed",
+      "note": "macOS asks once. If no window appears, System Settings opens: switch Tez Connect on there. After allowing Screen Recording, macOS may ask to restart Tez Connect."
+    },
     "statusViewerOnly": "You can connect to other computers",
-    "idHelpViewerOnly": "From this computer you can connect to others. Connecting to this one is not possible yet: screen sharing works on Windows only."
+    "idHelpViewerOnly": "From this computer you can connect to others. Connecting to this one is not possible yet: screen sharing works on Windows and macOS."
   },
   "device": {
     "copyFailed": "Couldn’t copy the ID",
@@ -355,7 +365,8 @@
       "controlGranted": "The owner of the computer allowed control",
       "controlRevoked": "The owner of the computer withdrew control",
       "exitFullscreen": "Exit full screen",
-      "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected."
+      "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected.",
+      "inputRefusedMac": "The Mac does not accept input: Tez Connect is not allowed under System Settings → Privacy & Security → Accessibility there. The person at the Mac can allow it on the Tez Connect home screen."
     },
     "stats": {
       "fps": "Frames per second",
