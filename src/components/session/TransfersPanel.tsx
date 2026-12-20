@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, FolderOpen, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -135,7 +136,7 @@ function TransferRow({ item, onCancel, onReveal }: { item: Transfer; onCancel: (
   );
 }
 
-function statusText(item: Transfer, t: (key: string, options?: Record<string, unknown>) => string): string {
+function statusText(item: Transfer, t: TFunction): string {
   const size = formatSize(item.size);
   switch (item.state) {
     case "queued":
