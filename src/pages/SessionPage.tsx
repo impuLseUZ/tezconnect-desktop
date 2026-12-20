@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate } from "react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -11,12 +11,14 @@ import {
   Maximize2,
   Minimize2,
   MousePointer2,
+  Paperclip,
   RotateCcw,
   Unplug,
   X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { TransfersPanel } from "@/components/session/TransfersPanel";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -27,6 +29,7 @@ import { isMacViewer, keyMode, RemoteInput } from "@/lib/remoteInput";
 import { viewerConnection } from "@/lib/viewerConnection";
 import type { ViewerStats } from "@/lib/viewerPeer";
 import { cn } from "@/lib/utils";
+import { filesService } from "@/services/files";
 import { errorMessage } from "@/services/ipc";
 import { sessionService } from "@/services/session";
 import { useSessionStore, useViewerConnection } from "@/stores/session";
@@ -252,7 +255,8 @@ function SignalBars({ level }: { level: Quality }) {
 
 function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const { t } = useTranslation();
-  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge } = useViewerConnection();
+  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge, filesAllowed, transfers, lastSaved } =
+    useViewerConnection();
   const peerMacRef = useRef(peerMac);
   peerMacRef.current = peerMac;
   usePeerVersionNotice(snapshot.id, snapshot.connectedAtMs, peerVersion);
@@ -264,6 +268,10 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const [scale, setScale] = useState<Scale>("fit");
   const [fullscreen, setFullscreen] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [showFiles, setShowFiles] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [ending, setEnding] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -316,6 +324,52 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   useEffect(() => {
     if (clipboardTooLarge > 0) toast.warning(t("session.viewer.clipboardTooLarge"), { id: "clipboard-too-large" });
   }, [clipboardTooLarge, t]);
+
+  useEffect(() => {
+    if (!lastSaved?.path) return;
+    const path = lastSaved.path;
+    toast.success(t("session.files.received", { name: lastSaved.name }), {
+      id: `file-${lastSaved.key}`,
+      action: { label: t("session.files.show"), onClick: () => void revealFile(path) },
+    });
+  }, [lastSaved, t]);
+
+  const sending = transfers.some((x) => x.state === "active" || x.state === "queued");
+  const showFilesButton = filesAllowed || transfers.length > 0;
+
+  const sendPicked = (list: FileList | null) => {
+    const files = list ? Array.from(list) : [];
+    if (files.length) {
+      viewerConnection.sendFiles(files);
+      setShowFiles(true);
+      setShowStats(false);
+    }
+  };
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    if (!filesAllowed) return;
+    const files: File[] = [];
+    let folders = 0;
+    for (const item of Array.from(e.dataTransfer.items)) {
+      if (item.kind !== "file") continue;
+      if (item.webkitGetAsEntry?.()?.isDirectory) {
+        folders += 1;
+        continue;
+      }
+      const file = item.getAsFile();
+      if (file) files.push(file);
+    }
+    if (folders > 0) toast.warning(t("session.files.folders"), { id: "files-folders" });
+    if (files.length) {
+      viewerConnection.sendFiles(files);
+      setShowFiles(true);
+      setShowStats(false);
+    }
+  };
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
   const toggleFullscreen = useCallback(async (on: boolean) => {
     setFullscreen(on);
@@ -431,7 +485,29 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
             { value: "actual", label: "100%" },
           ]}
         />
-        <ToolButton label={t("session.viewer.stats")} pressed={showStats} onClick={() => setShowStats((v) => !v)}>
+        {showFilesButton && (
+          <ToolButton
+            label={t("session.files.title")}
+            pressed={showFiles}
+            onClick={() => {
+              setShowFiles((v) => !v);
+              setShowStats(false);
+            }}
+          >
+            <span className="relative">
+              <Paperclip />
+              {sending && <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-accent" aria-hidden />}
+            </span>
+          </ToolButton>
+        )}
+        <ToolButton
+          label={t("session.viewer.stats")}
+          pressed={showStats}
+          onClick={() => {
+            setShowStats((v) => !v);
+            setShowFiles(false);
+          }}
+        >
           <Activity />
         </ToolButton>
         <ToolButton
@@ -461,6 +537,23 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
           scale === "actual" ? "overflow-auto" : "overflow-hidden",
           controlAllowed && "cursor-default touch-none select-none",
         )}
+        onDragEnter={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          dragDepth.current += 1;
+          setDragging(true);
+        }}
+        onDragOver={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = filesAllowed ? "copy" : "none";
+        }}
+        onDragLeave={(e) => {
+          if (!hasFiles(e)) return;
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (dragDepth.current === 0) setDragging(false);
+        }}
+        onDrop={onDrop}
       >
         <video
           ref={videoRef}
@@ -493,9 +586,54 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
         {showStats && (
           <StatsPanel code={snapshot.verificationCode} peerVersion={peerVersion} onClose={() => setShowStats(false)} />
         )}
+        {showFiles && (
+          <TransfersPanel
+            className="absolute top-3 right-3"
+            transfers={transfers}
+            canSend={filesAllowed}
+            onSend={() => fileInputRef.current?.click()}
+            onCancel={viewerConnection.cancelFile}
+            onReveal={(path) => void revealFile(path)}
+            onClose={() => setShowFiles(false)}
+            sendHint={t("session.files.dropHint")}
+          />
+        )}
+        {dragging && (
+          <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-xl border-2 border-dashed border-white/40 bg-[#121317]/80 text-center">
+            <div className="max-w-sm px-6">
+              {filesAllowed ? (
+                <>
+                  <p className="text-[15px] font-semibold text-white">{t("session.files.dropTitle", { who: peerLabel(snapshot) })}</p>
+                  <p className="mt-1.5 text-[12.5px] text-white/60">{t("session.files.dropSaved")}</p>
+                </>
+              ) : (
+                <p className="text-[13.5px] leading-relaxed text-white/75">{t("session.files.off")}</p>
+              )}
+            </div>
+          </div>
+        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          hidden
+          tabIndex={-1}
+          onChange={(e) => {
+            sendPicked(e.currentTarget.files);
+            e.currentTarget.value = "";
+          }}
+        />
       </div>
     </div>
   );
+}
+
+async function revealFile(path: string) {
+  try {
+    await filesService.reveal(path);
+  } catch (e) {
+    toast.error(errorMessage(e));
+  }
 }
 
 function ToolButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {

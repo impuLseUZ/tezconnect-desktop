@@ -84,18 +84,21 @@ describe("host hello", () => {
       app: "0.2.0",
       macHost: false,
       clipboard: false,
+      files: false,
     });
-    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":["control","macHost","clipboard"]}')).toEqual({
+    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":["control","macHost","clipboard","files"]}')).toEqual({
       t: "hello",
       app: "0.3.0",
       macHost: true,
       clipboard: true,
+      files: true,
     });
     expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":"macHost"}')).toEqual({
       t: "hello",
       app: "0.3.0",
       macHost: false,
       clipboard: false,
+      files: false,
     });
     expect(parseHostMessage('{"t":"hello","app":"0 2"}')).toBeNull();
     expect(parseHostMessage('{"t":"hello"}')).toBeNull();

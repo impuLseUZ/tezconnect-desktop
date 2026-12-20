@@ -199,7 +199,9 @@
       "allowControl": "Boshqarishga sukut boʻyicha ruxsat berish",
       "allowControlHelp": "Ulanish soʻrovi oynasida «Sichqoncha va klaviaturani boshqarishga ruxsat berish» belgisi darhol qoʻyilgan boʻladi. Har bir ulanishda qarorni baribir siz qabul qilasiz, seans davomida ham boshqarishni taqiqlash mumkin.",
       "shareClipboard": "Umumiy bufer",
-      "shareClipboardHelp": "Boshqarishga ruxsat berilgan paytda bir kompyuterda nusxalangan matnni boshqasiga qoʻyish mumkin, ikkala tomonga ham. Faqat matn, 64 KB gacha. Parol menejeridan nusxalangan parollar uzatilmaydi."
+      "shareClipboardHelp": "Boshqarishga ruxsat berilgan paytda bir kompyuterda nusxalangan matnni boshqasiga qoʻyish mumkin, ikkala tomonga ham. Faqat matn, 64 KB gacha. Parol menejeridan nusxalangan parollar uzatilmaydi.",
+      "shareFiles": "Fayl almashish",
+      "shareFilesHelp": "Boshqarishga ruxsat berilgan paytda fayllarni ikkala tomonga yuborish mumkin. Qabul qilingan fayllar «Yuklanmalar» ichidagi Tez Connect papkasiga saqlanadi."
     },
     "logs": {
       "folder": "Jurnallar papkasi",
@@ -254,6 +256,8 @@
     "unknown": "Nimadir notoʻgʻri ketdi.",
     "keys": {
       "clipboardText": "Bufer uchun matn boʻsh yoki juda uzun.",
+      "fileTransferOff": "Fayl almashish hozir mavjud emas.",
+      "fileMissing": "Bu fayl qabul qilingan fayllar papkasida endi yoʻq.",
       "displayGone": "Tanlangan displey endi ulanmagan.",
       "remoteIdDigits": "ID roppa-rosa 9 ta raqamdan iborat.",
       "remoteIdLeadingZero": "ID 0 bilan boshlanmaydi.",
@@ -321,7 +325,9 @@
       "noControl": "Sichqoncha va klaviaturangizni boshqarib boʻlmaydi.",
       "allowControl": "Sichqoncha va klaviaturani boshqarishga ruxsat berish",
       "controlOn": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
-      "controlOnClipboard": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
+      "controlOnClipboard": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
+      "controlOnFiles": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi va ikkala tomonga fayl yubora oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
+      "controlOnBoth": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi va ikkala tomonga fayl yubora oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
     },
     "host": {
       "sharing": "{{who}} ekraningizni koʻrmoqda",
@@ -372,6 +378,33 @@
       "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan.",
       "inputRefusedMac": "Mac kiritishni qabul qilmayapti: u yerda Tez Connectga «Tizim sozlamalari → Maxfiylik va xavfsizlik → Universal kirish»da ruxsat berilmagan. Mac oldidagi odam buni Tez Connect bosh sahifasida yoqishi mumkin.",
       "clipboardTooLarge": "Nusxalangan matn juda uzun: boshqa kompyuterga 64 KB gacha matn uzatiladi."
+    },
+    "files": {
+      "title": "Fayllar",
+      "close": "Yopish",
+      "send": "Fayl yuborish…",
+      "dropHint": "yoki ularni oynaga sudrab olib keling",
+      "empty": "Siz yuborgan yoki qabul qilgan fayllar shu yerda koʻrinadi.",
+      "off": "Fayllar faqat boshqarishga ruxsat berilgan va ikkala kompyuterda fayl almashish yoqilgan paytda uzatiladi.",
+      "dropTitle": "Yuborish uchun qoʻyib yuboring · {{who}}",
+      "dropSaved": "Fayllar «Yuklanmalar» ichidagi Tez Connect papkasiga saqlanadi",
+      "folders": "Papkalar uzatilmaydi — ulardagi fayllarni yuboring.",
+      "received": "«{{name}}» fayli qabul qilindi",
+      "show": "Papkada koʻrsatish",
+      "cancel": "Toʻxtatish",
+      "outgoing": "Yuborilmoqda",
+      "incoming": "Qabul qilinmoqda",
+      "progress": "{{done}} / {{total}}",
+      "state": {
+        "queued": "Navbatda",
+        "doneIn": "Saqlandi",
+        "doneOut": "Yetkazildi",
+        "cancelled": "Toʻxtatildi",
+        "stopped": "Boshqa kompyuterda toʻxtatildi",
+        "refused": "Boshqa kompyuter hozir fayl qabul qilmayapti",
+        "failedIn": "Saqlab boʻlmadi",
+        "failedOut": "Yuborib boʻlmadi"
+      }
     },
     "stats": {
       "fps": "Kadr/soniya",

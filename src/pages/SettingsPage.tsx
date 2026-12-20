@@ -350,6 +350,17 @@ export function SettingsPage() {
               }
             />
             <Row
+              label={t("settings.security.shareFiles")}
+              help={t("settings.security.shareFilesHelp")}
+              control={
+                <Switch
+                  checked={settings.shareFiles}
+                  onCheckedChange={(v) => void save({ shareFiles: v })}
+                  aria-label={t("settings.security.shareFiles")}
+                />
+              }
+            />
+            <Row
               label={t("settings.network.incoming")}
               help={
                 lan?.port != null

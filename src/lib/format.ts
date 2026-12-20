@@ -28,6 +28,19 @@ export function formatBytes(bytes: number): string {
   return gb >= 1 ? `${gb.toFixed(gb >= 10 ? 0 : 1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
+/** A file size: "820 B", "14.2 KB", "3.4 MB", "1.2 GB". */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${Math.max(0, Math.round(bytes))} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`;
+}
+
 /** Formats in the UI language (not the OS locale) so dates match the rest of the interface. */
 export function formatDateTime(ms: number, locale: string = i18n.language || "en"): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));

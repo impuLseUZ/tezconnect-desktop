@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { deviceService } from "@/services/device";
+import { filesService } from "@/services/files";
 import { serverService } from "@/services/server";
 import { sessionService } from "@/services/session";
 import { useDeviceStore } from "@/stores/device";
@@ -46,6 +47,7 @@ export function useBootstrap() {
     keep(serverService.onStatus((status) => useDeviceStore.getState().setServer(status)));
     keep(sessionService.onChanged((snapshot) => useSessionStore.getState().apply(snapshot)));
     keep(sessionService.onHostStats((stats) => useSessionStore.getState().setHostStats(stats)));
+    keep(filesService.onTransfers((update) => useSessionStore.getState().setHostTransfers(update)));
     keep(updateService.onStatus((status) => useUpdateStore.getState().set(status)));
     // The LAN listener starts in the background; refresh its status once it is up.
     const lanRefresh = setTimeout(() => void useDeviceStore.getState().load(), 2500);

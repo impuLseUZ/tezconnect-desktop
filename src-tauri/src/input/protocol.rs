@@ -92,11 +92,14 @@ pub enum HostMessage {
 }
 
 impl HostMessage {
-    /// This build's hello.
-    pub fn hello() -> Self {
+    /// This build's hello; `files`: this computer takes and sends files (the setting).
+    pub fn hello(files: bool) -> Self {
         let mut features: Vec<String> = FEATURES.iter().map(|f| f.to_string()).collect();
         if cfg!(target_os = "macos") {
             features.push(MAC_HOST_FEATURE.to_string());
+        }
+        if files {
+            features.push(crate::files::FILES_FEATURE.to_string());
         }
         HostMessage::Hello {
             app: APP_VERSION.to_string(),
@@ -276,7 +279,9 @@ mod tests {
             HostMessage::Clipboard { text: "a\n\"b\"".into() }.to_json(),
             r#"{"t":"clipboard","text":"a\n\"b\""}"#
         );
-        let hello = HostMessage::hello().to_json();
+        let hello = HostMessage::hello(false).to_json();
         assert!(hello.starts_with(&format!(r#"{{"t":"hello","app":"{APP_VERSION}","features":["control""#)));
+        assert!(!hello.contains(r#""files""#));
+        assert!(HostMessage::hello(true).to_json().contains(r#""files""#));
     }
 }

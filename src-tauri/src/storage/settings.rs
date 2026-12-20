@@ -75,6 +75,9 @@ pub struct Settings {
     /// While control is allowed in a session, text copied on one computer can be pasted
     /// on the other (both ways). Off: this computer neither sends nor takes it.
     pub share_clipboard: bool,
+    /// While control is allowed in a session, files can be sent both ways; received
+    /// ones go to DownloadsTez Connect. Off: this computer neither sends nor takes them.
+    pub share_files: bool,
     /// Ask tezconnect.uz for a newer version on its own (at start, then once a day).
     /// When off, the program asks only when the person presses "Check".
     pub check_updates: bool,
@@ -98,6 +101,7 @@ impl Default for Settings {
             allow_control: true,
             mac_cmd_as_ctrl: true,
             share_clipboard: true,
+            share_files: true,
             check_updates: true,
         }
     }

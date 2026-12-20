@@ -199,7 +199,9 @@
       "allowControl": "Allow control by default",
       "allowControlHelp": "On a connection request, “Allow mouse and keyboard control” starts ticked. You still decide for every connection, and you can withdraw control during the session.",
       "shareClipboard": "Shared clipboard",
-      "shareClipboardHelp": "While control is allowed, text copied on one computer can be pasted on the other, both ways. Text only, up to 64 KB. Passwords copied from a password manager are not shared."
+      "shareClipboardHelp": "While control is allowed, text copied on one computer can be pasted on the other, both ways. Text only, up to 64 KB. Passwords copied from a password manager are not shared.",
+      "shareFiles": "File transfer",
+      "shareFilesHelp": "While control is allowed, files can be sent both ways. Received files are saved to the Tez Connect folder in Downloads."
     },
     "logs": {
       "folder": "Log folder",
@@ -254,6 +256,8 @@
     "unknown": "Something went wrong.",
     "keys": {
       "clipboardText": "The clipboard text is empty or too long.",
+      "fileTransferOff": "File transfer is not available now.",
+      "fileMissing": "This file is no longer in the folder of received files.",
       "displayGone": "The selected display is no longer connected.",
       "remoteIdDigits": "An ID has exactly 9 digits.",
       "remoteIdLeadingZero": "An ID can’t start with 0.",
@@ -321,7 +325,9 @@
       "noControl": "Your mouse and keyboard can’t be controlled.",
       "allowControl": "Allow mouse and keyboard control",
       "controlOn": "They will be able to use your mouse and keyboard. You can withdraw this at any moment with the button on the bar at the top of the window.",
-      "controlOnClipboard": "They will be able to use your mouse and keyboard, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window."
+      "controlOnClipboard": "They will be able to use your mouse and keyboard, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window.",
+      "controlOnFiles": "They will be able to use your mouse and keyboard and send files both ways. You can withdraw this at any moment with the button on the bar at the top of the window.",
+      "controlOnBoth": "They will be able to use your mouse and keyboard and send files both ways, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window."
     },
     "host": {
       "sharing": "{{who}} is viewing your screen",
@@ -372,6 +378,33 @@
       "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected.",
       "inputRefusedMac": "The Mac does not accept input: Tez Connect is not allowed under System Settings → Privacy & Security → Accessibility there. The person at the Mac can allow it on the Tez Connect home screen.",
       "clipboardTooLarge": "The copied text is too long: up to 64 KB of text goes to the other computer."
+    },
+    "files": {
+      "title": "Files",
+      "close": "Close",
+      "send": "Send files…",
+      "dropHint": "or drag them into the window",
+      "empty": "Files you send or receive will appear here.",
+      "off": "Files can be sent only while control is allowed and file transfer is on at both computers.",
+      "dropTitle": "Drop to send to {{who}}",
+      "dropSaved": "They will be saved to the Tez Connect folder in Downloads",
+      "folders": "Folders are not sent. Send the files in them instead.",
+      "received": "Received “{{name}}”",
+      "show": "Show in folder",
+      "cancel": "Stop",
+      "outgoing": "Sending",
+      "incoming": "Receiving",
+      "progress": "{{done}} of {{total}}",
+      "state": {
+        "queued": "Waiting",
+        "doneIn": "Saved",
+        "doneOut": "Delivered",
+        "cancelled": "Stopped",
+        "stopped": "Stopped on the other computer",
+        "refused": "The other computer does not take files now",
+        "failedIn": "Could not be saved",
+        "failedOut": "Could not be sent"
+      }
     },
     "stats": {
       "fps": "Frames per second",

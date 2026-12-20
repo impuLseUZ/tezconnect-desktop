@@ -36,16 +36,20 @@ export interface ViewerPeerHandlers {
   /** Windows on the host refused the input sent (lock screen, UAC, elevated window, RDP). */
   onInputRefused?: () => void;
   /**
-   * The host introduced itself: its Tez Connect version, whether it is a Mac and
-   * whether it shares copied text.
+   * The host introduced itself: its Tez Connect version, whether it is a Mac, whether
+   * it shares copied text and whether it takes files.
    */
-  onPeerHello?: (app: string, macHost: boolean, clipboard: boolean) => void;
+  onPeerHello?: (app: string, macHost: boolean, clipboard: boolean, files: boolean) => void;
   /** Text the host copied. */
   onClipboard?: (text: string) => void;
+  /** The host's `files` channel opened (binary messages arrive as ArrayBuffer). */
+  onFilesChannel?: (channel: RTCDataChannel) => void;
 }
 
 /** Label of the host's data channel for remote control. */
 const INPUT_CHANNEL = "input";
+/** Label of the host's data channel for files (src-tauri/src/files `FILES_CHANNEL`). */
+const FILES_CHANNEL = "files";
 /** Input waiting in the channel beyond this is dropped (a stalled path), not queued. */
 const INPUT_BUFFER_LIMIT = 64 * 1024;
 
@@ -110,13 +114,15 @@ export function isHiddenCandidate(line: string): boolean {
 export type HostMessage =
   | { t: "control"; allowed: boolean }
   | { t: "inputRefused" }
-  | { t: "hello"; app: string; macHost: boolean; clipboard: boolean }
+  | { t: "hello"; app: string; macHost: boolean; clipboard: boolean; files: boolean }
   | { t: "clipboard"; text: string };
 
 /** Hello feature of a Mac host (src-tauri/src/input/protocol.rs `MAC_HOST_FEATURE`). */
 const MAC_HOST_FEATURE = "macHost";
 /** Hello feature: copied text is shared (`CLIPBOARD_FEATURE`). */
 const CLIPBOARD_FEATURE = "clipboard";
+/** Hello feature: files are sent and taken (src-tauri/src/files `FILES_FEATURE`). */
+export const FILES_FEATURE = "files";
 /** Longest clipboard text, in UTF-8 bytes (src-tauri/src/clipboard `MAX_TEXT_BYTES`). */
 export const MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 /** Longest clipboard message (`MAX_CLIPBOARD_MESSAGE_BYTES`). */
@@ -139,7 +145,7 @@ export function parseHostMessage(text: string): HostMessage | null {
     const { app, features } = m as { app?: unknown; features?: unknown };
     if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) {
       const has = (f: string) => Array.isArray(features) && features.includes(f);
-      return { t: "hello", app, macHost: has(MAC_HOST_FEATURE), clipboard: has(CLIPBOARD_FEATURE) };
+      return { t: "hello", app, macHost: has(MAC_HOST_FEATURE), clipboard: has(CLIPBOARD_FEATURE), files: has(FILES_FEATURE) };
     }
     return null;
   } catch {
@@ -234,6 +240,11 @@ export class ViewerPeer {
     });
     this.pc.addEventListener("datachannel", (event) => {
       const channel = event.channel;
+      if (channel.label === FILES_CHANNEL) {
+        channel.binaryType = "arraybuffer";
+        handlers.onFilesChannel?.(channel);
+        return;
+      }
       if (channel.label !== INPUT_CHANNEL) return;
       this.input = channel;
       const hello = options.hello;
@@ -250,7 +261,7 @@ export class ViewerPeer {
         const message = parseHostMessage(e.data);
         if (message?.t === "control") handlers.onControl?.(message.allowed);
         else if (message?.t === "inputRefused") handlers.onInputRefused?.();
-        else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost, message.clipboard);
+        else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost, message.clipboard, message.files);
         else if (message?.t === "clipboard") handlers.onClipboard?.(message.text);
       });
       channel.addEventListener("close", () => {

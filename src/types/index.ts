@@ -63,6 +63,8 @@ export interface Settings {
   macCmdAsCtrl: boolean;
   /** While control is allowed, copied text is shared with the other computer (both ways). */
   shareClipboard: boolean;
+  /** While control is allowed, files can be sent both ways (received ones go to Downloads). */
+  shareFiles: boolean;
   /** Ask tezconnect.uz for a newer version on its own (at start, then once a day). */
   checkUpdates: boolean;
 }
@@ -273,7 +275,32 @@ export interface SessionSnapshot {
   approvalInWindow: boolean;
   /** Host: the viewer's Tez Connect version from its hello; null until it arrives. */
   peerAppVersion: string | null;
+  /** Host: files can go both ways while control is allowed (setting on, the viewer takes files). */
+  filesAvailable: boolean;
   end: SessionEnd | null;
+}
+
+/** Where a file being sent or received stands (src-tauri/src/files `TransferState`). */
+export type TransferState = "queued" | "active" | "done" | "cancelled" | "stopped" | "refused" | "failed";
+
+/** One file sent or received in the current session. */
+export interface Transfer {
+  /** Unique in the session. */
+  key: string;
+  incoming: boolean;
+  name: string;
+  size: number;
+  /** Bytes sent or received so far. */
+  done: number;
+  state: TransferState;
+  /** Received and saved: where it is. */
+  path: string | null;
+}
+
+/** The host's list of files of one session (event `files://transfers`). */
+export interface TransfersUpdate {
+  sessionId: string;
+  transfers: Transfer[];
 }
 
 export interface HostStats {
