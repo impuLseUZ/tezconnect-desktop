@@ -197,7 +197,9 @@
       "allowIncoming": "Kiruvchi ulanishlarga ruxsat berish",
       "allowIncomingHelp": "Oʻchirilsa, bu ekranni koʻrish soʻrovlari soʻralmasdan darhol rad etiladi. Boshqa kompyuterlarga ulanish mumkin boʻlib qoladi.",
       "allowControl": "Boshqarishga sukut boʻyicha ruxsat berish",
-      "allowControlHelp": "Ulanish soʻrovi oynasida «Sichqoncha va klaviaturani boshqarishga ruxsat berish» belgisi darhol qoʻyilgan boʻladi. Har bir ulanishda qarorni baribir siz qabul qilasiz, seans davomida ham boshqarishni taqiqlash mumkin."
+      "allowControlHelp": "Ulanish soʻrovi oynasida «Sichqoncha va klaviaturani boshqarishga ruxsat berish» belgisi darhol qoʻyilgan boʻladi. Har bir ulanishda qarorni baribir siz qabul qilasiz, seans davomida ham boshqarishni taqiqlash mumkin.",
+      "shareClipboard": "Umumiy bufer",
+      "shareClipboardHelp": "Boshqarishga ruxsat berilgan paytda bir kompyuterda nusxalangan matnni boshqasiga qoʻyish mumkin, ikkala tomonga ham. Faqat matn, 64 KB gacha. Parol menejeridan nusxalangan parollar uzatilmaydi."
     },
     "logs": {
       "folder": "Jurnallar papkasi",
@@ -251,6 +253,7 @@
     "internal": "Tez Connect ichida nimadir notoʻgʻri ketdi.",
     "unknown": "Nimadir notoʻgʻri ketdi.",
     "keys": {
+      "clipboardText": "Bufer uchun matn boʻsh yoki juda uzun.",
       "displayGone": "Tanlangan displey endi ulanmagan.",
       "remoteIdDigits": "ID roppa-rosa 9 ta raqamdan iborat.",
       "remoteIdLeadingZero": "ID 0 bilan boshlanmaydi.",
@@ -317,7 +320,8 @@
       "sees": "Ikkalangizdan biri seansni tugatmaguncha bu ekrandagi hamma narsa koʻrinadi.",
       "noControl": "Sichqoncha va klaviaturangizni boshqarib boʻlmaydi.",
       "allowControl": "Sichqoncha va klaviaturani boshqarishga ruxsat berish",
-      "controlOn": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
+      "controlOn": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
+      "controlOnClipboard": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
     },
     "host": {
       "sharing": "{{who}} ekraningizni koʻrmoqda",
@@ -366,7 +370,8 @@
       "controlRevoked": "Kompyuter egasi boshqarishni taqiqladi",
       "exitFullscreen": "Toʻliq ekrandan chiqish",
       "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan.",
-      "inputRefusedMac": "Mac kiritishni qabul qilmayapti: u yerda Tez Connectga «Tizim sozlamalari → Maxfiylik va xavfsizlik → Universal kirish»da ruxsat berilmagan. Mac oldidagi odam buni Tez Connect bosh sahifasida yoqishi mumkin."
+      "inputRefusedMac": "Mac kiritishni qabul qilmayapti: u yerda Tez Connectga «Tizim sozlamalari → Maxfiylik va xavfsizlik → Universal kirish»da ruxsat berilmagan. Mac oldidagi odam buni Tez Connect bosh sahifasida yoqishi mumkin.",
+      "clipboardTooLarge": "Nusxalangan matn juda uzun: boshqa kompyuterga 64 KB gacha matn uzatiladi."
     },
     "stats": {
       "fps": "Kadr/soniya",

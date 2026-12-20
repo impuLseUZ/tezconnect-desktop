@@ -1,7 +1,8 @@
-import { ViewerPeer, type ViewerStats } from "@/lib/viewerPeer";
+import { MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type ViewerStats } from "@/lib/viewerPeer";
 import { MinuteSummary } from "@/lib/minuteSummary";
 import { appVersion, FEATURES } from "@/lib/version";
 import { appService } from "@/services/app";
+import { clipboardService, type Copied } from "@/services/clipboard";
 import { errorMessage } from "@/services/ipc";
 import { sessionService } from "@/services/session";
 import type { InputMessage } from "@/lib/remoteInput";
@@ -30,6 +31,10 @@ export interface ViewerConnectionState {
   peerVersion: string | null;
   /** The host is a Mac (from its hello): Ctrl here is sent as Cmd there. */
   peerMac: boolean;
+  /** The host shares copied text (from its hello). */
+  peerClipboard: boolean;
+  /** Counts copies here too long to send to the host (0 = none). */
+  clipboardTooLarge: number;
 }
 
 const EMPTY: ViewerConnectionState = {
@@ -41,6 +46,8 @@ const EMPTY: ViewerConnectionState = {
   inputRefused: 0,
   peerVersion: null,
   peerMac: false,
+  peerClipboard: false,
+  clipboardTooLarge: 0,
 };
 
 /**
@@ -65,6 +72,10 @@ class ViewerConnection {
   private candidatesSubscribed = false;
   /** One log line a minute about what arrives (for long checks). */
   private summary = new MinuteSummary();
+  /** Copied text is shared both ways (asked of Rust; the setting may keep it off). */
+  private clipboardWanted = false;
+  private clipboardOn = false;
+  private copiedSubscribed = false;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -131,7 +142,50 @@ class ViewerConnection {
 
   private set(patch: Partial<ViewerConnectionState>) {
     this.state = { ...this.state, ...patch };
+    this.updateClipboard();
     this.listeners.forEach((l) => l());
+  }
+
+  /** Shares copied text while the host allows control and shares it too. */
+  private updateClipboard() {
+    const want = this.state.sessionId !== null && this.state.controlAllowed && this.state.peerClipboard;
+    if (want === this.clipboardWanted) return;
+    this.clipboardWanted = want;
+    if (want) this.listenForCopies();
+    void clipboardService
+      .setSharing(want)
+      .then((on) => {
+        // A later call may have changed the wish meanwhile.
+        this.clipboardOn = on && this.clipboardWanted;
+      })
+      .catch((e) => {
+        this.clipboardOn = false;
+        void appService.logEvent(`viewer UI: cannot share the clipboard: ${errorMessage(e)}`);
+      });
+    if (!want) this.clipboardOn = false;
+  }
+
+  private listenForCopies() {
+    if (this.copiedSubscribed) return;
+    this.copiedSubscribed = true;
+    void clipboardService
+      .onCopied((copied) => this.onCopied(copied))
+      .catch(() => {
+        this.copiedSubscribed = false;
+      });
+  }
+
+  /** Something was copied here: text goes to the host. */
+  private onCopied(copied: Copied) {
+    if (!this.clipboardOn) return;
+    if (copied.kind === "text") {
+      const message: InputMessage = { t: "clipboard", text: copied.text };
+      if (new TextEncoder().encode(JSON.stringify(message)).length <= MAX_CLIPBOARD_MESSAGE_BYTES) {
+        this.sendInput(message);
+        return;
+      }
+    }
+    this.set({ clipboardTooLarge: this.state.clipboardTooLarge + 1 });
   }
 
   private async start(snapshot: SessionSnapshot) {
@@ -160,11 +214,16 @@ class ViewerConnection {
               void appService.logEvent(`viewer UI: the host ${controlAllowed ? "allowed" : "withdrew"} control`);
             }
           },
-          onPeerHello: (app, macHost) => {
+          onPeerHello: (app, macHost, peerClipboard) => {
             if (this.state.sessionId !== sessionId) return;
-            if (this.state.peerVersion === app && this.state.peerMac === macHost) return;
-            this.set({ peerVersion: app, peerMac: macHost });
+            const s = this.state;
+            if (s.peerVersion === app && s.peerMac === macHost && s.peerClipboard === peerClipboard) return;
+            this.set({ peerVersion: app, peerMac: macHost, peerClipboard });
             void appService.logEvent(`viewer UI: host version ${app}${macHost ? " (Mac)" : ""}`);
+          },
+          onClipboard: (text) => {
+            if (this.state.sessionId !== sessionId || !this.clipboardOn) return;
+            void clipboardService.write(text).catch(() => undefined);
           },
           onInputRefused: () => {
             if (this.state.sessionId !== sessionId) return;

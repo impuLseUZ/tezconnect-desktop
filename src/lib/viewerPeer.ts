@@ -35,8 +35,13 @@ export interface ViewerPeerHandlers {
   onControl?: (allowed: boolean) => void;
   /** Windows on the host refused the input sent (lock screen, UAC, elevated window, RDP). */
   onInputRefused?: () => void;
-  /** The host introduced itself: its Tez Connect version, and whether it is a Mac. */
-  onPeerHello?: (app: string, macHost: boolean) => void;
+  /**
+   * The host introduced itself: its Tez Connect version, whether it is a Mac and
+   * whether it shares copied text.
+   */
+  onPeerHello?: (app: string, macHost: boolean, clipboard: boolean) => void;
+  /** Text the host copied. */
+  onClipboard?: (text: string) => void;
 }
 
 /** Label of the host's data channel for remote control. */
@@ -105,21 +110,36 @@ export function isHiddenCandidate(line: string): boolean {
 export type HostMessage =
   | { t: "control"; allowed: boolean }
   | { t: "inputRefused" }
-  | { t: "hello"; app: string; macHost: boolean };
+  | { t: "hello"; app: string; macHost: boolean; clipboard: boolean }
+  | { t: "clipboard"; text: string };
 
 /** Hello feature of a Mac host (src-tauri/src/input/protocol.rs `MAC_HOST_FEATURE`). */
 const MAC_HOST_FEATURE = "macHost";
+/** Hello feature: copied text is shared (`CLIPBOARD_FEATURE`). */
+const CLIPBOARD_FEATURE = "clipboard";
+/** Longest clipboard text, in UTF-8 bytes (src-tauri/src/clipboard `MAX_TEXT_BYTES`). */
+export const MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
+/** Longest clipboard message (`MAX_CLIPBOARD_MESSAGE_BYTES`). */
+export const MAX_CLIPBOARD_MESSAGE_BYTES = 240 * 1024;
+
+const utf8 = new TextEncoder();
+
+/** Whether text may go into the clipboard: not empty, not too long, no NUL. */
+export function isClipboardText(text: string): boolean {
+  return text.length > 0 && !text.includes("\0") && utf8.encode(text).length <= MAX_CLIPBOARD_TEXT_BYTES;
+}
 
 /** A message from the host on the `input` channel; null for anything unknown. */
 export function parseHostMessage(text: string): HostMessage | null {
   try {
-    const m = JSON.parse(text) as { t?: unknown; allowed?: unknown };
+    const m = JSON.parse(text) as { t?: unknown; allowed?: unknown; text?: unknown };
     if (m.t === "control" && typeof m.allowed === "boolean") return { t: "control", allowed: m.allowed };
     if (m.t === "inputRefused") return { t: "inputRefused" };
+    if (m.t === "clipboard" && typeof m.text === "string" && isClipboardText(m.text)) return { t: "clipboard", text: m.text };
     const { app, features } = m as { app?: unknown; features?: unknown };
     if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) {
-      const macHost = Array.isArray(features) && features.includes(MAC_HOST_FEATURE);
-      return { t: "hello", app, macHost };
+      const has = (f: string) => Array.isArray(features) && features.includes(f);
+      return { t: "hello", app, macHost: has(MAC_HOST_FEATURE), clipboard: has(CLIPBOARD_FEATURE) };
     }
     return null;
   } catch {
@@ -230,7 +250,8 @@ export class ViewerPeer {
         const message = parseHostMessage(e.data);
         if (message?.t === "control") handlers.onControl?.(message.allowed);
         else if (message?.t === "inputRefused") handlers.onInputRefused?.();
-        else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost);
+        else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost, message.clipboard);
+        else if (message?.t === "clipboard") handlers.onClipboard?.(message.text);
       });
       channel.addEventListener("close", () => {
         if (this.input === channel) this.input = null;

@@ -20,6 +20,7 @@
 
 pub mod app;
 pub mod capture;
+pub mod clipboard;
 pub mod commands;
 pub mod device;
 pub mod encoder;
@@ -81,6 +82,8 @@ pub fn run() {
             commands::app::log_ui_event,
             commands::app::get_host_permissions,
             commands::app::request_host_permission,
+            commands::clipboard::set_clipboard_sharing,
+            commands::clipboard::write_clipboard,
             commands::device::get_device_overview,
             commands::device::validate_remote_id,
             commands::settings::get_settings,

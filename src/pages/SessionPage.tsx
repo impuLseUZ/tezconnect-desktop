@@ -252,7 +252,7 @@ function SignalBars({ level }: { level: Quality }) {
 
 function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const { t } = useTranslation();
-  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac } = useViewerConnection();
+  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge } = useViewerConnection();
   const peerMacRef = useRef(peerMac);
   peerMacRef.current = peerMac;
   usePeerVersionNotice(snapshot.id, snapshot.connectedAtMs, peerVersion);
@@ -312,6 +312,10 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
     if (inputRefused > 0)
       toast.warning(t(peerMacRef.current ? "session.viewer.inputRefusedMac" : "session.viewer.inputRefused"), { id: "input-refused", duration: 8000 });
   }, [inputRefused, t]);
+
+  useEffect(() => {
+    if (clipboardTooLarge > 0) toast.warning(t("session.viewer.clipboardTooLarge"), { id: "clipboard-too-large" });
+  }, [clipboardTooLarge, t]);
 
   const toggleFullscreen = useCallback(async (on: boolean) => {
     setFullscreen(on);

@@ -14,6 +14,14 @@ pub(super) struct Reply {
     pub notify_refused: bool,
     /// The viewer introduced itself.
     pub hello: Option<PeerHello>,
+    /// Text the viewer copied, while control is allowed and the session active.
+    pub clipboard: Option<String>,
+}
+
+/// A message that is not input, for the session to handle.
+enum Other {
+    Hello(PeerHello),
+    Clipboard(String),
 }
 
 /// The viewer's version and features from its hello.
@@ -55,10 +63,15 @@ impl Control {
 
     /// One message from the viewer. `active`: the session is connected and streaming.
     pub fn on_message(&mut self, data: &[u8], active: bool) -> Reply {
-        let hello = self.apply_message(data, active);
+        let (hello, clipboard) = match self.apply_message(data, active) {
+            Some(Other::Hello(hello)) => (Some(hello), None),
+            Some(Other::Clipboard(text)) => (None, Some(text)),
+            None => (None, None),
+        };
         Reply {
             notify_refused: self.refused_notice_due(),
             hello,
+            clipboard,
         }
     }
 
@@ -71,8 +84,8 @@ impl Control {
         true
     }
 
-    /// Applies one message; returns the viewer's version if it was its hello.
-    fn apply_message(&mut self, data: &[u8], active: bool) -> Option<PeerHello> {
+    /// Applies one message; returns what is not input (the hello, copied text).
+    fn apply_message(&mut self, data: &[u8], active: bool) -> Option<Other> {
         let message = match input::protocol::parse(data) {
             Ok(message) => message,
             Err(reason) => {
@@ -82,12 +95,15 @@ impl Control {
             }
         };
         if let ViewerMessage::Hello { app, features } = message {
-            return Some(PeerHello { app, features });
+            return Some(Other::Hello(PeerHello { app, features }));
         }
         if !self.allowed || !active {
             // A viewer that does not know yet; nothing is applied.
             self.refused += 1;
             return None;
+        }
+        if let ViewerMessage::Clipboard { text } = message {
+            return Some(Other::Clipboard(text));
         }
         let (actions, note) = self.state.apply(message, Instant::now());
         match note {

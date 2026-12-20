@@ -61,6 +61,8 @@ export interface Settings {
   allowControl: boolean;
   /** Viewer on a Mac: Cmd acts as Ctrl on the remote computer. */
   macCmdAsCtrl: boolean;
+  /** While control is allowed, copied text is shared with the other computer (both ways). */
+  shareClipboard: boolean;
   /** Ask tezconnect.uz for a newer version on its own (at start, then once a day). */
   checkUpdates: boolean;
 }

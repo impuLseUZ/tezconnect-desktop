@@ -22,6 +22,7 @@ use super::{
 };
 use crate::app::approval::{self, ApprovalWindowGuard};
 use crate::app::window;
+use crate::clipboard::{ClipboardSync, Copied};
 use crate::encoder::{EncodedFrame, MAX_BITRATE_BPS, target_bitrate};
 use crate::media::{
     self, EndReason, MediaSink, PipelineConfig, PipelineHandle, PipelineStats, StreamInfo,
@@ -41,6 +42,7 @@ use crate::utils::sync;
 use crate::utils::time::now_ms;
 use super::control::Control;
 use super::summary::SummaryWindow;
+use crate::input::protocol::CLIPBOARD_FEATURE;
 use crate::input::{HostMessage, Rect};
 use crate::webrtc::{BitrateController, HostPeer, NetStats, PeerEvent, PeerOptions};
 
@@ -379,6 +381,14 @@ struct Streaming {
     control: Control,
     /// Per-minute log line of how the sharing goes.
     summary: SummaryWindow,
+    /// Copied text both ways; runs only while control is allowed and video flows.
+    clipboard: Option<ClipboardSync>,
+    /// Where the watcher puts what is copied here.
+    copied_tx: mpsc::UnboundedSender<Copied>,
+    /// The "share clipboard" setting when the session started.
+    share_clipboard: bool,
+    /// The viewer said in its hello that it shares copied text.
+    viewer_shares_clipboard: bool,
 }
 
 impl Streaming {
@@ -440,9 +450,17 @@ impl Streaming {
                     let reply = self.control.on_message(&data, active);
                     if let Some(hello) = reply.hello {
                         tracing::info!(app = %hello.app, features = ?hello.features, "viewer version");
+                        self.viewer_shares_clipboard = hello.features.iter().any(|f| f == CLIPBOARD_FEATURE);
                         self.app
                             .state::<SessionManager>()
                             .update(self.id, |s| s.peer_app_version = Some(hello.app));
+                        self.update_clipboard();
+                    }
+                    if let Some(text) = reply.clipboard {
+                        match &self.clipboard {
+                            Some(clipboard) => clipboard.write(text),
+                            None => tracing::debug!("clipboard text from the viewer ignored: sharing is off"),
+                        }
                     }
                     if reply.notify_refused
                         && let Some(end) = self.send_to_viewer(&HostMessage::InputRefused)
@@ -469,7 +487,52 @@ impl Streaming {
         self.app
             .state::<SessionManager>()
             .update(self.id, |s| s.control_allowed = allowed);
+        self.update_clipboard();
         self.send_control_state()
+    }
+
+    /// Starts or stops sharing copied text: only while control is allowed, video
+    /// flows, the setting is on and the viewer shares too.
+    fn update_clipboard(&mut self) {
+        let want = self.share_clipboard
+            && self.viewer_shares_clipboard
+            && self.control.allowed
+            && self.pipeline.is_some();
+        if want == self.clipboard.is_some() {
+            return;
+        }
+        if !want {
+            self.clipboard = None;
+            tracing::info!("clipboard sharing stopped");
+            return;
+        }
+        let tx = self.copied_tx.clone();
+        match ClipboardSync::start(move |copied| {
+            let _ = tx.send(copied);
+        }) {
+            Ok(sync) => {
+                self.clipboard = Some(sync);
+                tracing::info!("clipboard sharing started");
+            }
+            Err(e) => tracing::warn!("cannot share the clipboard: {e}"),
+        }
+    }
+
+    /// Something was copied here: text goes to the viewer while sharing is on.
+    fn on_copied(&mut self, copied: Copied) -> Option<SessionEnd> {
+        // Copies that were queued before sharing stopped are dropped.
+        self.clipboard.as_ref()?;
+        match copied {
+            Copied::Text(text) => {
+                let message = HostMessage::Clipboard { text };
+                if message.to_json().len() > crate::input::protocol::MAX_CLIPBOARD_MESSAGE_BYTES {
+                    tracing::info!("clipboard: the text copied here is too long to send");
+                    return None;
+                }
+                self.send_to_viewer(&message)
+            }
+            Copied::TooLarge => None,
+        }
     }
 
     /// Tells the viewer whether it may control this computer.
@@ -509,6 +572,7 @@ impl Streaming {
                     s.phase = Phase::Active;
                     s.connected_at_ms = Some(now_ms());
                 });
+                self.update_clipboard();
                 None
             }
             Err(e) => Some(SessionEnd::error(e.to_string())),
@@ -653,15 +717,19 @@ async fn stream(
         return SessionEnd::ConnectionLost;
     }
 
-    let config = match sync::read(&app.state::<AppState>().settings) {
-        Ok(s) => PipelineConfig {
-            monitor_id: None,
-            fps: s.max_fps,
-            quality: s.video_quality,
-        },
+    let (config, share_clipboard) = match sync::read(&app.state::<AppState>().settings) {
+        Ok(s) => (
+            PipelineConfig {
+                monitor_id: None,
+                fps: s.max_fps,
+                quality: s.video_quality,
+            },
+            s.share_clipboard,
+        ),
         Err(e) => return SessionEnd::error(e.to_string()),
     };
     let (media_tx, mut media_rx) = mpsc::channel::<MediaMsg>(MEDIA_QUEUE);
+    let (copied_tx, mut copied_rx) = mpsc::unbounded_channel::<Copied>();
     let mut s = Streaming {
         app: app.clone(),
         id,
@@ -681,6 +749,10 @@ async fn stream(
         via_server,
         control: Control::new(allow_control),
         summary: SummaryWindow::default(),
+        clipboard: None,
+        copied_tx,
+        share_clipboard,
+        viewer_shares_clipboard: false,
     };
     let mut answered = false;
     // Viewer candidates that arrived before its answer (server only).
@@ -783,6 +855,7 @@ async fn stream(
                 Err(e) => Some(SessionEnd::error(e.to_string())),
             },
             Some(msg) = media_rx.recv() => s.on_media(msg),
+            Some(copied) = copied_rx.recv() => s.on_copied(copied),
             _ = tokio::time::sleep_until(phase_deadline), if has_deadline => {
                 let Some((_, end)) = s.deadline.take() else { continue };
                 let now = Instant::now();
@@ -851,6 +924,7 @@ async fn stream(
     // Teardown: let go of any held keys first, tell the viewer (if we are the ones
     // ending), close DTLS, release the relays, stop capture.
     s.control.release_all("the session ended");
+    s.clipboard = None;
     s.peer.close();
     if let Some(pipeline) = s.pipeline.take() {
         let _ = tokio::task::spawn_blocking(move || pipeline.stop()).await;

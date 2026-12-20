@@ -2,6 +2,7 @@
 //! map results; no business logic lives here.
 
 pub mod app;
+pub mod clipboard;
 pub mod device;
 pub mod history;
 pub mod preview;

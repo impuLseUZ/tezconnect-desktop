@@ -72,6 +72,9 @@ pub struct Settings {
     pub allow_control: bool,
     /// Viewer on a Mac: Cmd acts as Ctrl on the remote computer (Cmd+C → Ctrl+C).
     pub mac_cmd_as_ctrl: bool,
+    /// While control is allowed in a session, text copied on one computer can be pasted
+    /// on the other (both ways). Off: this computer neither sends nor takes it.
+    pub share_clipboard: bool,
     /// Ask tezconnect.uz for a newer version on its own (at start, then once a day).
     /// When off, the program asks only when the person presses "Check".
     pub check_updates: bool,
@@ -94,6 +97,7 @@ impl Default for Settings {
             allow_incoming: true,
             allow_control: true,
             mac_cmd_as_ctrl: true,
+            share_clipboard: true,
             check_updates: true,
         }
     }

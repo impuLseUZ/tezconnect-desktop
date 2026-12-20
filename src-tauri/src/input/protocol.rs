@@ -1,13 +1,22 @@
 //! Messages on the `input` data channel, as JSON text.
 //!
 //! Viewer → host: pointer and keyboard events. Host → viewer: whether control is
-//! allowed. Every message is a closed, validated shape: nothing in it is executed,
-//! looked up on disk or passed to a shell.
+//! allowed. Both ways: copied text ([`crate::clipboard`]). Every message is a closed,
+//! validated shape: nothing in it is executed, looked up on disk or passed to a shell.
 
 use serde::{Deserialize, Serialize};
 
-/// Longest message accepted from the viewer, in bytes.
+use crate::clipboard::MAX_TEXT_BYTES;
+
+/// Longest message accepted from the viewer, in bytes (clipboard text aside).
 pub const MAX_MESSAGE_BYTES: usize = 256;
+/// Longest clipboard message, in bytes: room for [`MAX_TEXT_BYTES`] of text with JSON
+/// escapes, within the 256 KiB a data channel message may have.
+pub const MAX_CLIPBOARD_MESSAGE_BYTES: usize = 240 * 1024;
+/// How a clipboard message from the viewer starts (`JSON.stringify` keeps key order).
+const CLIPBOARD_PREFIX: &[u8] = br#"{"t":"clipboard","#;
+/// Both sides share copied text (in the hello).
+pub const CLIPBOARD_FEATURE: &str = "clipboard";
 /// Longest `KeyboardEvent.code` there is ("NumpadParenRight" is 16).
 const MAX_CODE_LEN: usize = 32;
 /// Versions are like "0.2.0" or "1.4.0-beta.2".
@@ -19,7 +28,7 @@ const MAX_FEATURE_LEN: usize = 32;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What this build supports on the `input` channel, sent in the hello (for the logs
 /// and future decisions; unknown names are ignored).
-pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused"];
+pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused", CLIPBOARD_FEATURE];
 /// Added to the host's hello on a Mac, so a viewer on Windows can send its Ctrl as Cmd.
 pub const MAC_HOST_FEATURE: &str = "macHost";
 /// One wheel notch in Windows units (`WHEEL_DELTA`).
@@ -63,6 +72,8 @@ pub enum ViewerMessage {
     Release,
     /// The viewer's version, sent once when the channel opens.
     Hello { app: String, features: Vec<String> },
+    /// Text copied on the viewer's computer, for the clipboard here.
+    Clipboard { text: String },
 }
 
 /// Host → viewer.
@@ -76,6 +87,8 @@ pub enum HostMessage {
     InputRefused,
     /// The host's version, sent once when the channel opens.
     Hello { app: String, features: Vec<String> },
+    /// Text copied on this computer, for the viewer's clipboard.
+    Clipboard { text: String },
 }
 
 impl HostMessage {
@@ -109,7 +122,12 @@ pub enum Refused {
 
 /// Parses and checks one message from the viewer.
 pub fn parse(data: &[u8]) -> Result<ViewerMessage, Refused> {
-    if data.len() > MAX_MESSAGE_BYTES {
+    let limit = if data.starts_with(CLIPBOARD_PREFIX) {
+        MAX_CLIPBOARD_MESSAGE_BYTES
+    } else {
+        MAX_MESSAGE_BYTES
+    };
+    if data.len() > limit {
         return Err(Refused::TooLong);
     }
     let message: ViewerMessage = serde_json::from_slice(data).map_err(|_| Refused::Malformed)?;
@@ -155,6 +173,13 @@ fn validate(message: ViewerMessage) -> Result<ViewerMessage, Refused> {
                 return Err(Refused::BadValue);
             }
             ViewerMessage::Hello { app, features }
+        }
+        ViewerMessage::Clipboard { text } => {
+            // A NUL would cut the text short in the Windows clipboard.
+            if text.is_empty() || text.len() > MAX_TEXT_BYTES || text.contains('\0') {
+                return Err(Refused::BadValue);
+            }
+            ViewerMessage::Clipboard { text }
         }
     })
 }
@@ -223,9 +248,34 @@ mod tests {
     }
 
     #[test]
+    fn clipboard_text_may_be_long() {
+        let text = "строка\t\"в кавычках\"\n".repeat(1500);
+        let json = serde_json::to_string(&serde_json::json!({ "t": "clipboard", "text": text })).unwrap();
+        assert!(json.len() > MAX_MESSAGE_BYTES);
+        assert_eq!(parse(json.as_bytes()), Ok(ViewerMessage::Clipboard { text }));
+    }
+
+    #[test]
+    fn refuses_odd_clipboard_text() {
+        assert_eq!(parse(br#"{"t":"clipboard","text":""}"#), Err(Refused::BadValue));
+        assert_eq!(parse(br#"{"t":"clipboard","text":"a\u0000b"}"#), Err(Refused::BadValue));
+        let too_long = format!(r#"{{"t":"clipboard","text":"{}"}}"#, "a".repeat(MAX_TEXT_BYTES + 1));
+        assert_eq!(parse(too_long.as_bytes()), Err(Refused::BadValue));
+        let huge = format!(r#"{{"t":"clipboard","text":"{}"}}"#, "a".repeat(MAX_CLIPBOARD_MESSAGE_BYTES));
+        assert_eq!(parse(huge.as_bytes()), Err(Refused::TooLong));
+        // Only clipboard messages may be long.
+        let long_key = format!(r#"{{"t":"key","code":"KeyA","down":true,"pad":"{}"}}"#, "a".repeat(300));
+        assert_eq!(parse(long_key.as_bytes()), Err(Refused::TooLong));
+    }
+
+    #[test]
     fn host_message_json() {
         assert_eq!(HostMessage::Control { allowed: true }.to_json(), r#"{"t":"control","allowed":true}"#);
         assert_eq!(HostMessage::InputRefused.to_json(), r#"{"t":"inputRefused"}"#);
+        assert_eq!(
+            HostMessage::Clipboard { text: "a\n\"b\"".into() }.to_json(),
+            r#"{"t":"clipboard","text":"a\n\"b\""}"#
+        );
         let hello = HostMessage::hello().to_json();
         assert!(hello.starts_with(&format!(r#"{{"t":"hello","app":"{APP_VERSION}","features":["control""#)));
     }

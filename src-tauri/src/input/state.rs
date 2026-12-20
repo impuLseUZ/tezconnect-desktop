@@ -58,6 +58,7 @@ impl InputState {
             message,
             ViewerMessage::Release
                 | ViewerMessage::Hello { .. }
+                | ViewerMessage::Clipboard { .. }
                 | ViewerMessage::Key { down: false, .. }
                 | ViewerMessage::Button { down: false, .. }
         );
@@ -98,7 +99,7 @@ impl InputState {
             },
             ViewerMessage::Release => out = self.release_all(),
             // Not input; the session handles it before it gets here.
-            ViewerMessage::Hello { .. } => {}
+            ViewerMessage::Hello { .. } | ViewerMessage::Clipboard { .. } => {}
         }
         (out, note)
     }

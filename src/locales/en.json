@@ -197,7 +197,9 @@
       "allowIncoming": "Allow incoming connections",
       "allowIncomingHelp": "When off, requests to view this screen are refused at once, without asking. You can still connect to other computers.",
       "allowControl": "Allow control by default",
-      "allowControlHelp": "On a connection request, “Allow mouse and keyboard control” starts ticked. You still decide for every connection, and you can withdraw control during the session."
+      "allowControlHelp": "On a connection request, “Allow mouse and keyboard control” starts ticked. You still decide for every connection, and you can withdraw control during the session.",
+      "shareClipboard": "Shared clipboard",
+      "shareClipboardHelp": "While control is allowed, text copied on one computer can be pasted on the other, both ways. Text only, up to 64 KB. Passwords copied from a password manager are not shared."
     },
     "logs": {
       "folder": "Log folder",
@@ -251,6 +253,7 @@
     "internal": "Something went wrong inside Tez Connect.",
     "unknown": "Something went wrong.",
     "keys": {
+      "clipboardText": "The clipboard text is empty or too long.",
       "displayGone": "The selected display is no longer connected.",
       "remoteIdDigits": "An ID has exactly 9 digits.",
       "remoteIdLeadingZero": "An ID can’t start with 0.",
@@ -317,7 +320,8 @@
       "sees": "Everything on this screen will be visible until either of you ends the session.",
       "noControl": "Your mouse and keyboard can’t be controlled.",
       "allowControl": "Allow mouse and keyboard control",
-      "controlOn": "They will be able to use your mouse and keyboard. You can withdraw this at any moment with the button on the bar at the top of the window."
+      "controlOn": "They will be able to use your mouse and keyboard. You can withdraw this at any moment with the button on the bar at the top of the window.",
+      "controlOnClipboard": "They will be able to use your mouse and keyboard, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window."
     },
     "host": {
       "sharing": "{{who}} is viewing your screen",
@@ -366,7 +370,8 @@
       "controlRevoked": "The owner of the computer withdrew control",
       "exitFullscreen": "Exit full screen",
       "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected.",
-      "inputRefusedMac": "The Mac does not accept input: Tez Connect is not allowed under System Settings → Privacy & Security → Accessibility there. The person at the Mac can allow it on the Tez Connect home screen."
+      "inputRefusedMac": "The Mac does not accept input: Tez Connect is not allowed under System Settings → Privacy & Security → Accessibility there. The person at the Mac can allow it on the Tez Connect home screen.",
+      "clipboardTooLarge": "The copied text is too long: up to 64 KB of text goes to the other computer."
     },
     "stats": {
       "fps": "Frames per second",

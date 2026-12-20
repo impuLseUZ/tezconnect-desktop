@@ -60,6 +60,7 @@ function RequestBody({ pending, variant }: { pending: SessionSnapshot; variant: 
   const now = useNow(250, true);
   const [answering, setAnswering] = useState(false);
   const controlByDefault = useSettingsStore((s) => s.settings?.allowControl ?? true);
+  const shareClipboard = useSettingsStore((s) => s.settings?.shareClipboard ?? true);
   // The choice belongs to one request; a new request starts from the setting again.
   const [controlChoice, setControlChoice] = useState<{ id: string; allow: boolean } | null>(null);
   const allowControl = controlChoice?.id === pending.id ? controlChoice.allow : controlByDefault;
@@ -130,7 +131,9 @@ function RequestBody({ pending, variant }: { pending: SessionSnapshot; variant: 
           <span className="min-w-0 flex-1">
             <span className="block font-medium text-foreground">{t("session.request.allowControl")}</span>
             <span className="mt-0.5 block text-muted" aria-live="polite">
-              {allowControl ? t("session.request.controlOn") : t("session.request.noControl")}
+              {allowControl
+                ? t(shareClipboard ? "session.request.controlOnClipboard" : "session.request.controlOn")
+                : t("session.request.noControl")}
             </span>
           </span>
           <Switch
