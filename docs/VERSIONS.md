@@ -67,7 +67,7 @@
   },
   "macos": {
     "latest": "0.3.0",
-    "url": "https://tezconnect.uz/downloads/TezConnect_0.3.0_aarch64.dmg",
+    "url": "https://tezconnect.uz/downloads/TezConnect_0.3.0_universal.dmg",
     "notes": { "ru": "…", "uz": "…", "en": "…" }
   }
 }
