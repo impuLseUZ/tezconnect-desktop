@@ -218,18 +218,20 @@
       "off": "Oʻchirilgan"
     },
     "connection": {
-      "title": "Ulanish"
+      "title": "Ulanish",
+      "advanced": "Qoʻshimcha",
+      "advancedHelp": "Server manzili va port. Ularni faqat qoʻllab-quvvatlash xizmati soʻrasa oʻzgartiring."
     },
     "server": {
       "title": "Tez Connect serveri",
-      "online": "{{address}} serveriga ulangan. Boshqa kompyuterlar bu kompyuterga internet orqali ID boʻyicha ulana oladi.",
+      "online": "Serverga ulangan. Boshqa kompyuterlar bu kompyuterga internet orqali ID boʻyicha ulana oladi.",
       "connecting": "Ulanmoqda…",
       "badgeOnline": "Ulangan",
       "badgeConnecting": "Ulanmoqda",
       "badgeOffline": "Ulanmagan",
       "reconnect": "Qayta ulanish",
       "address": "Server manzili",
-      "addressHelp": "Faqat administrator soʻrasa oʻzgartiring. Boshqa serverda bu kompyuterning ID raqami boshqacha boʻladi.",
+      "addressHelp": "Boshqa serverda bu kompyuterning ID raqami boshqacha boʻladi.",
       "addressSaved": "Server manzili saqlandi. Ulanmoqda…"
     }
   },
