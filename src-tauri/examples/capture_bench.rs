@@ -7,6 +7,8 @@
 //! cargo run --release --example capture_bench -- [--seconds 20] [--fps 30]
 //!     [--quality auto|speed|balanced|quality] [--monitor "\\.\DISPLAY1"] [--out D:\path\capture.h264]
 //! ```
+//! `--restarts N` instead starts and stops the pipeline N times, as sessions do, to
+//! check that ending a session never takes the program down.
 //! `--out` writes the raw Annex-B stream (playable with `ffplay -f h264 file.h264` or VLC).
 //! Nothing is written unless `--out` is given.
 
@@ -59,6 +61,7 @@ struct Args {
     quality: VideoQuality,
     monitor: Option<String>,
     out: Option<std::path::PathBuf>,
+    restarts: u32,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -68,6 +71,7 @@ fn parse_args() -> Result<Args, String> {
         quality: VideoQuality::Auto,
         monitor: None,
         out: None,
+        restarts: 0,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -75,6 +79,7 @@ fn parse_args() -> Result<Args, String> {
         match flag.as_str() {
             "--seconds" => args.seconds = value()?.parse().map_err(|_| "invalid --seconds")?,
             "--fps" => args.fps = value()?.parse().map_err(|_| "invalid --fps")?,
+            "--restarts" => args.restarts = value()?.parse().map_err(|_| "invalid --restarts")?,
             "--monitor" => args.monitor = Some(value()?),
             "--out" => args.out = Some(value()?.into()),
             "--quality" => {
@@ -93,6 +98,59 @@ fn parse_args() -> Result<Args, String> {
         return Err("--fps must be 5..60".into());
     }
     Ok(args)
+}
+
+/// Starts the pipeline, stops it while frames are still being encoded, and again.
+fn restart_many(args: &Args) {
+    let mut slowest = Duration::ZERO;
+    for round in 1..=args.restarts {
+        let (tx, rx) = mpsc::channel();
+        let config = PipelineConfig {
+            monitor_id: args.monitor.clone(),
+            fps: args.fps,
+            quality: args.quality,
+        };
+        let handle = match media::start(config, BenchSink { tx, out: None }) {
+            Ok(h) => h,
+            Err(e) => {
+                eprintln!("cannot start pipeline: {e}");
+                std::process::exit(1);
+            }
+        };
+        // Stop at a different moment of the encoder's work each time.
+        let wanted = 1 + round % 7;
+        let mut frames = 0;
+        let mut encoder = String::new();
+        let give_up = Instant::now() + Duration::from_secs(8);
+        while frames < wanted {
+            // A still screen gives one frame a second; a keyframe request gives one now.
+            handle.request_keyframe();
+            match rx.recv_timeout(Duration::from_millis(15)) {
+                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < give_up => {}
+                Ok(Msg::Frame(..)) => frames += 1,
+                Ok(Msg::Stream(info)) => encoder = info.encoder.name,
+                Ok(Msg::Stats(_)) => {}
+                Ok(Msg::Ended(reason)) => {
+                    eprintln!("round {round}: ended early: {reason:?}");
+                    std::process::exit(1);
+                }
+                Err(e) => {
+                    eprintln!("round {round}: no frames: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        for step in 0..round % 5 {
+            handle.request_keyframe();
+            std::thread::sleep(Duration::from_millis(u64::from(3 + step * 7)));
+        }
+        let stopping = Instant::now();
+        handle.stop();
+        let took = stopping.elapsed();
+        slowest = slowest.max(took);
+        println!("round {round}: {frames} frames, {encoder}, stopped in {} ms", took.as_millis());
+    }
+    println!("{} restarts without a crash; slowest stop {} ms", args.restarts, slowest.as_millis());
 }
 
 fn main() {
@@ -118,6 +176,13 @@ fn main() {
         };
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+    #[cfg(windows)]
+    // SAFETY: the app's main thread runs in a single-threaded COM apartment (the window
+    // needs it), so the pipeline thread is tested next to one here as well.
+    unsafe {
+        use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
 
     match media::monitors() {
         Ok(list) => {
@@ -139,6 +204,11 @@ fn main() {
             eprintln!("cannot list displays: {e}");
             std::process::exit(1);
         }
+    }
+
+    if args.restarts > 0 {
+        restart_many(&args);
+        return;
     }
 
     let out = match &args.out {

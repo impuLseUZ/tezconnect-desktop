@@ -526,7 +526,6 @@
     "version": {
       "mineOlder": "Sizda Tez Connect {{mine}}, suhbatdoshda esa {{theirs}}. Dasturni yangilang: baʼzi funksiyalar ishlamasligi mumkin.",
       "theirsOlder": "Suhbatdoshda Tez Connectning eski versiyasi ({{theirs}}, sizda {{mine}}). Undan dasturni yangilashni soʻrang: masalan, boshqarish yoki tekshirish kodi ishlamasligi mumkin.",
-      "theirsUnknown": "Suhbatdosh Tez Connectning eski versiyasidan foydalanmoqda. Undan dasturni yangilashni soʻrang: baʼzi funksiyalar ishlamasligi mumkin.",
       "peer": "Suhbatdosh versiyasi"
     }
   },

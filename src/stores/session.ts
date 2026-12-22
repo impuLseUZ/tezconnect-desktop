@@ -32,6 +32,18 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       const snapshot = await sessionService.current();
       // An ended session from before this window loaded is not interesting.
       set({ snapshot: snapshot && snapshot.phase !== "ended" ? snapshot : null });
+      if (snapshot && viewerConnection.lostByReload(snapshot)) {
+        // This page is new, and the video connection died with the old one. End the
+        // session now, so the person can connect again instead of watching a black screen.
+        // Shown at once: this page may not be listening for session events yet.
+        set({ snapshot: { ...snapshot, phase: "ended", end: { kind: "connectionLost" } } });
+        await sessionService.reportViewer(snapshot.id, {
+          state: "failed",
+          reason: "connectionLost",
+          message: "the window was reloaded",
+        });
+        return;
+      }
       viewerConnection.sync(get().snapshot);
     } catch {
       // Sessions are optional for the rest of the UI; leave it empty.

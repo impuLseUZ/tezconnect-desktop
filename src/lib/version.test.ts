@@ -17,12 +17,11 @@ describe("compareVersions", () => {
 
 describe("versionNotice", () => {
   it("asks the older side to update and tells the newer side", () => {
-    expect(versionNotice("0.2.0", "0.3.0", false)).toEqual({ kind: "mineOlder", mine: "0.2.0", theirs: "0.3.0" });
-    expect(versionNotice("0.3.0", "0.2.0", false)).toEqual({ kind: "theirsOlder", mine: "0.3.0", theirs: "0.2.0" });
-    expect(versionNotice("0.2.0", "0.2.0", true)).toBeNull();
+    expect(versionNotice("0.2.0", "0.3.0")).toEqual({ kind: "mineOlder", mine: "0.2.0", theirs: "0.3.0" });
+    expect(versionNotice("0.3.0", "0.2.0")).toEqual({ kind: "theirsOlder", mine: "0.3.0", theirs: "0.2.0" });
+    expect(versionNotice("0.2.0", "0.2.0")).toBeNull();
   });
-  it("waits for the hello, then assumes a version that sends none", () => {
-    expect(versionNotice("0.2.0", null, false)).toBeNull();
-    expect(versionNotice("0.2.0", null, true)).toEqual({ kind: "theirsUnknown" });
+  it("says nothing while the other side's version is unknown", () => {
+    expect(versionNotice("0.3.0", null)).toBeNull();
   });
 });

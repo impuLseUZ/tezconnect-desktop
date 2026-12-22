@@ -3,12 +3,6 @@ import { appService } from "@/services/app";
 /** What this build supports on the `input` channel (mirrors src-tauri/src/input/protocol.rs). */
 export const FEATURES = ["control", "verificationCode", "inputRefused", "clipboard"];
 
-/**
- * After the connection is up, how long to wait for the other side's hello before
- * concluding it runs a version that sends none (before 0.2.0).
- */
-export const HELLO_WAIT_MS = 8000;
-
 let cached: Promise<string> | null = null;
 
 /** This build's version ("0.2.0"), from the Rust core. */
@@ -46,15 +40,14 @@ export function compareVersions(a: string, b: string): number {
 export type VersionNotice =
   | { kind: "mineOlder"; mine: string; theirs: string }
   | { kind: "theirsOlder"; mine: string; theirs: string }
-  | { kind: "theirsUnknown" }
   | null;
 
 /**
  * What to tell the person about the two versions. `theirs` is null until the other
- * side's hello arrives; `waited` says the wait for it is over.
+ * side's hello arrives. Silence proves nothing about its version, so nothing is said.
  */
-export function versionNotice(mine: string, theirs: string | null, waited: boolean): VersionNotice {
-  if (theirs === null) return waited ? { kind: "theirsUnknown" } : null;
+export function versionNotice(mine: string, theirs: string | null): VersionNotice {
+  if (theirs === null) return null;
   const order = compareVersions(mine, theirs);
   if (order < 0) return { kind: "mineOlder", mine, theirs };
   if (order > 0) return { kind: "theirsOlder", mine, theirs };

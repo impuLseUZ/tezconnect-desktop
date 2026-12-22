@@ -8,6 +8,7 @@
 | mDNS discovery | `cargo test -- --ignored discovery` | Advertise + resolve a Remote ID on this machine (real multicast) |
 | WebRTC probe | `cargo run --release --example webrtc_probe` | str0m host ↔ Chromium viewer with real capture or a test clip (see below) |
 | Capture benchmark | `cargo run --release --example capture_bench` | Real WGC capture + encoding on this PC (see below) |
+| Session end stress | `cargo run --example capture_bench -- --restarts 70` | Starts and stops capture + encoding many times. Must finish with "… restarts without a crash"; before 0.3.1 NVIDIA's encoder crashed the program here |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` | |
 | TypeScript | `npm run typecheck` | |
 | Frontend unit tests | `npm test` | Remote ID input grouping, duration/size/clock/bitrate formatting (incl. Uzbek dates and localized durations), same keys in uz/ru/en and every key resolves in each, Uzbek apostrophes, Russian plurals, preview packet parsing, removal of mDNS-hidden ICE candidates, direct/relay detection from WebRTC stats, viewer trickle (immediate answer, candidates out, early and restart candidates buffered, relay-only policy, no trickle on the LAN), remote input (letterbox/pillarbox picture rectangle, fractions, buttons, wheel units, local F11, host control message), log line parsing, viewer per-minute summary, version comparison (numeric parts, pre-releases, build metadata) and notices, host hello parsing |
@@ -184,7 +185,7 @@ Do not test through RDP with the RDP window minimized: the remote session stops 
 | # | Scenario | Expected |
 |---|---|---|
 | U.1 | Both PCs on 0.2.0 | No version notice; viewer "Connection details" shows the other side's version 0.2.0. |
-| U.2 | One PC on a build before 0.2.0 | About 8 s after connecting the 0.2.0 side shows "The other side uses an older Tez Connect…". |
+| U.2 | One PC on a build before 0.2.0 | No version notice (the old build sends no version); "Connection details" shows "—" for the other side's version. |
 | U.4 | Website without `latest.json` | No update notice anywhere; Settings → About has no "Updates" row. |
 | U.5 | `latest.json` with `latest` newer than this build | Sidebar "Version … is available" (tooltip: notes); Settings → About → Updates with Download / Check; Download opens the link in the browser. |
 | U.6 | `latest.json` with `minimum` above this build | Yellow bar above the window "This version of Tez Connect is out of date" with Download. |

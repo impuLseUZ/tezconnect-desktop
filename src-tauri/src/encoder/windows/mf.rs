@@ -9,7 +9,7 @@
 
 use std::collections::VecDeque;
 use std::mem::ManuallyDrop;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC,
@@ -28,6 +28,10 @@ use crate::error::{AppError, AppResult, Context};
 
 /// `eAVEncH264VProfile_Base`; used when Constrained Baseline is rejected.
 const PROFILE_BASELINE: u32 = 66;
+
+/// How long to wait for a hardware encoder to finish its last frames. It normally takes
+/// a few milliseconds.
+const DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// Keeps Media Foundation initialized while an encoder exists.
 struct MfRuntime;
@@ -499,6 +503,44 @@ impl MfH264Encoder {
         }
     }
 
+    /// Waits until an asynchronous encoder has finished every frame it was given; the
+    /// frames themselves are thrown away. False when it did not say so in time.
+    fn drain(&mut self) -> bool {
+        let Some(events) = self.events.clone() else {
+            return true;
+        };
+        // SAFETY: plain message to a valid transform.
+        if let Err(e) = unsafe { self.transform.ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0) } {
+            tracing::debug!("encoder drain refused: {e}");
+            return false;
+        }
+        let deadline = Instant::now() + DRAIN_TIMEOUT;
+        while Instant::now() < deadline {
+            // SAFETY: non-blocking event query on a valid generator.
+            match unsafe { events.GetEvent(MF_EVENT_FLAG_NO_WAIT).and_then(|e| e.GetType()) } {
+                Ok(kind) => {
+                    let kind = MF_EVENT_TYPE(kind as i32);
+                    if kind == METransformDrainComplete {
+                        return true;
+                    }
+                    if kind == METransformHaveOutput
+                        && let Err(e) = self.process_output()
+                    {
+                        tracing::debug!("last encoder output lost: {e}");
+                    }
+                }
+                Err(e) if e.code() == MF_E_NO_EVENTS_AVAILABLE => {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                Err(e) => {
+                    tracing::debug!("encoder events ended while draining: {e}");
+                    return false;
+                }
+            }
+        }
+        false
+    }
+
     fn take_pending(&mut self, pts: i64) -> Option<Instant> {
         while let Some(&(t, at)) = self.pending.front() {
             self.pending.pop_front();
@@ -515,14 +557,27 @@ impl MfH264Encoder {
 
 impl Drop for MfH264Encoder {
     fn drop(&mut self) {
-        // SAFETY: end-of-stream notification and MFT shutdown on valid objects.
+        // A hardware encoder works on the last frames on threads of its own. Released
+        // before it is done, NVIDIA's touches freed memory there and takes the whole
+        // program down (`capture_bench --restarts` shows it), so it has to finish first.
+        // SAFETY: end-of-stream notification on a valid transform.
+        let _ = unsafe {
+            self.transform
+                .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0)
+        };
+        let drained = self.drain();
+        // SAFETY: flush and shutdown messages, MFT shutdown on valid objects.
         unsafe {
-            let _ = self
-                .transform
-                .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+            let _ = self.transform.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
             let _ = self
                 .transform
                 .ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
+            if !drained {
+                // Still busy: a little memory left behind is better than a crash.
+                tracing::warn!(encoder = %self.info.name, "the encoder did not finish in time; left as is");
+                std::mem::forget(self.transform.clone());
+                return;
+            }
             if let Some(activate) = &self.activate {
                 let _ = activate.ShutdownObject();
             }
