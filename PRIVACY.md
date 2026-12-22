@@ -11,7 +11,7 @@ What Tez Connect sends, to whom, and why.
 | Session requests and answers, WebRTC session descriptions and network candidates (IP addresses and ports) | To set up the connection between the two computers |
 | Session start, end and connection type (direct or relay) | The session record on the server |
 
-The server does not receive the screen picture, the mouse and keyboard input or any files: these go directly
+The server does not receive the screen picture, the mouse and keyboard input, the clipboard or any files: these go directly
 between the two computers, encrypted (DTLS-SRTP), or through the TURN relay, which forwards the encrypted packets
 without being able to read them.
 
@@ -36,4 +36,5 @@ from the Log page to send them to support.
 
 The person you connect to, or who connects to you, sees your screen (as the host) and your computer's name and
 Remote ID. With mouse and keyboard control allowed, the viewer can use your computer until you withdraw it or
-end the session.
+end the session. During that time text copied on either computer is shared with the other one, and both sides can send
+files, which are saved to the `Tez Connect` folder in Downloads. Each of these can be turned off in Settings → Security.
