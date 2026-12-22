@@ -20,9 +20,12 @@ kept so existing data folders, autostart entries and LAN compatibility survive t
 - **Microsoft Store** — coming.
 - **Website**: [tezconnect.uz](https://tezconnect.uz) (Windows installer, with its SHA-256).
 - **GitHub**: [Releases](https://github.com/impuLseUZ/tezconnect-desktop/releases) — installers built by GitHub
-  Actions from the tagged source.
+  Actions from the tagged source, and (from the release after 0.2.1) a portable `…_x64-portable.zip`: unpack it and run
+  `tezconnect.exe`, nothing is installed. The portable copy keeps its settings and sign-in in `%APPDATA%`, the
+  same as the installed app, so only one of the two runs at a time; it needs WebView2, which Windows 11 has.
 
 The installer shows what the program sends and to whom before it installs anything; see [PRIVACY.md](PRIVACY.md).
+The portable .zip carries the same notice as `NOTICE.txt`.
 
 ## Build from source
 

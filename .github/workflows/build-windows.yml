@@ -1,5 +1,6 @@
-# Builds the Windows installer on GitHub-hosted runners, runs the tests, and for release tags (v*) sends the
-# installer to SignPath for signing and publishes it in a GitHub release. See CODE_SIGNING_POLICY.md.
+# Builds the Windows installer and the portable .zip on GitHub-hosted runners, runs the tests, and for release
+# tags (v*) sends the installer to SignPath for signing and publishes both in a GitHub release. See
+# CODE_SIGNING_POLICY.md.
 #
 # SignPath settings (after the project is accepted by SignPath Foundation):
 #   repository variables: SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
@@ -74,6 +75,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # The same tezconnect.exe the installer contains, to run without installing. Settings and sign-in still
+      # live in %APPDATA%, like the installed app; WebView2 must already be on the computer (it is on Windows 11).
+      - name: Pack the portable version
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory portable | Out-Null
+          Copy-Item src-tauri/target/release/tezconnect.exe, src-tauri/installer/NOTICE.txt portable/
+          Compress-Archive -Path portable/* -DestinationPath "Tez.Connect_${version}_x64-portable.zip"
+          Get-ChildItem *.zip | Select-Object Name, Length
+
+      - name: Upload the portable version
+        uses: actions/upload-artifact@v4
+        with:
+          name: tez-connect-windows-portable-${{ github.sha }}
+          path: Tez.Connect_*_x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     # Release tags only: sign through SignPath (when configured) and publish.
     if: startsWith(github.ref, 'refs/tags/v')
@@ -86,6 +106,11 @@ jobs:
         with:
           name: tez-connect-windows-unsigned-${{ github.sha }}
           path: unsigned
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tez-connect-windows-portable-${{ github.sha }}
+          path: portable
 
       - name: Sign with SignPath
         id: sign
@@ -105,4 +130,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          files: ${{ steps.sign.outcome == 'success' && 'signed/*.exe' || 'unsigned/*.exe' }}
+          # The portable .zip is not signed: SignPath signs only the installer artifact.
+          files: |
+            ${{ steps.sign.outcome == 'success' && 'signed/*.exe' || 'unsigned/*.exe' }}
+            portable/*.zip
