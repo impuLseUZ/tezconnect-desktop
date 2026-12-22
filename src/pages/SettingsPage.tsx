@@ -182,7 +182,7 @@ export function SettingsPage() {
   const serverHelp = !server
     ? t("settings.server.connecting")
     : server.state === "online"
-      ? t("settings.server.online", { address: server.address })
+      ? t("settings.server.online")
       : server.state === "connecting"
         ? t("settings.server.connecting")
         : t(`server.problem.${server.problem ?? "network"}`);

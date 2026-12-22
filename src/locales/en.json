@@ -224,7 +224,7 @@
     },
     "server": {
       "title": "Tez Connect server",
-      "online": "Connected to {{address}}. Other computers can reach this one by ID over the internet.",
+      "online": "Connected to the server. Other computers can reach this one by ID over the internet.",
       "connecting": "Connecting…",
       "badgeOnline": "Connected",
       "badgeConnecting": "Connecting",

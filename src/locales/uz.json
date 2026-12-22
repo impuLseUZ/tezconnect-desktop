@@ -224,7 +224,7 @@
     },
     "server": {
       "title": "Tez Connect serveri",
-      "online": "{{address}} serveriga ulangan. Boshqa kompyuterlar bu kompyuterga internet orqali ID boʻyicha ulana oladi.",
+      "online": "Serverga ulangan. Boshqa kompyuterlar bu kompyuterga internet orqali ID boʻyicha ulana oladi.",
       "connecting": "Ulanmoqda…",
       "badgeOnline": "Ulangan",
       "badgeConnecting": "Ulanmoqda",
