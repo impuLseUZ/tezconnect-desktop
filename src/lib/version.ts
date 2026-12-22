@@ -1,7 +1,7 @@
 import { appService } from "@/services/app";
 
 /** What this build supports on the `input` channel (mirrors src-tauri/src/input/protocol.rs). */
-export const FEATURES = ["control", "verificationCode", "inputRefused"];
+export const FEATURES = ["control", "verificationCode", "inputRefused", "clipboard"];
 
 /**
  * After the connection is up, how long to wait for the other side's hello before

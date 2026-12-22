@@ -39,7 +39,9 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `app::approval` | Separate always-on-top window (`approval`, route `#/approval`) for an incoming request; same WebView2 arguments as the main window; closed when the approval step ends. |
 | `app::single_instance` | One running copy per Windows user and profile (named event `Local\uz.tezconnect.nexdesk.instance.<profile>`); a second launch shows the running window and exits. Two copies on the same data would log in with the same credentials, and the server would revoke one, which then registers under a new Remote ID. |
 | `commands::*` | IPC surface. No business logic; each returns `AppResult<T>`. |
-| `input::protocol` | Messages on the `input` data channel (JSON): viewer → host move / button / wheel / key / release, host → viewer `control {allowed}`. Closed, validated shapes; nothing is executed. |
+| `input::protocol` | Messages on the `input` data channel (JSON): viewer → host move / button / wheel / key / release, host → viewer `control {allowed}`; both ways `clipboard {text}`. Closed, validated shapes; nothing is executed. |
+| `clipboard` | Copied text shared both ways while control is allowed: `ClipboardSync` (a thread that polls the change counter every 300 ms, reads text only after a change, writes text from the other side, skips its own echo and text marked private by password managers; up to 64 KB), `ViewerClipboard` for the viewer. Windows: Win32 clipboard API; macOS: `NSPasteboard` through `objc2`. See [INPUT.md](INPUT.md). |
+| `commands::clipboard` | Viewer: `set_clipboard_sharing(on)` (only while viewing and with the setting on; reports copies as `clipboard://copied`), `write_clipboard(text)`. |
 | `input::keymap` | `KeyboardEvent.code` → scan code set 1 (+ E0 flag), so the host's keyboard layout decides the character. |
 | `input::mapping` | Fractions of the shared picture → desktop pixel of the shared monitor → `SendInput` absolute virtual-screen coordinates. |
 | `input::state` | Actions per message, held keys/buttons (let go on release, withdrawal, disconnect, end), 600 messages/s limit that never drops a release. |

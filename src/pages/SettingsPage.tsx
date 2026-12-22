@@ -358,6 +358,17 @@ export function SettingsPage() {
               }
             />
             <Row
+              label={t("settings.security.shareClipboard")}
+              help={t("settings.security.shareClipboardHelp")}
+              control={
+                <Switch
+                  checked={settings.shareClipboard}
+                  onCheckedChange={(v) => void save({ shareClipboard: v })}
+                  aria-label={t("settings.security.shareClipboard")}
+                />
+              }
+            />
+            <Row
               label={t("settings.network.incoming")}
               help={
                 lan?.port != null

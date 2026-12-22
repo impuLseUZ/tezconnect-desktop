@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buttonName, isLocalShortcut, pictureRect, toFraction, wheelUnits } from "@/lib/remoteInput";
-import { parseHostMessage } from "@/lib/viewerPeer";
+import { isClipboardText, MAX_CLIPBOARD_TEXT_BYTES, parseHostMessage } from "@/lib/viewerPeer";
 
 describe("pictureRect", () => {
   it("letterboxes a wide picture in a tall element", () => {
@@ -79,11 +79,40 @@ describe("parseHostMessage", () => {
 
 describe("host hello", () => {
   it("reads the host's version and refuses odd ones", () => {
-    expect(parseHostMessage('{"t":"hello","app":"0.2.0","features":["control"]}')).toEqual({ t: "hello", app: "0.2.0", macHost: false });
-    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":["control","macHost"]}')).toEqual({ t: "hello", app: "0.3.0", macHost: true });
-    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":"macHost"}')).toEqual({ t: "hello", app: "0.3.0", macHost: false });
+    expect(parseHostMessage('{"t":"hello","app":"0.2.0","features":["control"]}')).toEqual({
+      t: "hello",
+      app: "0.2.0",
+      macHost: false,
+      clipboard: false,
+    });
+    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":["control","macHost","clipboard"]}')).toEqual({
+      t: "hello",
+      app: "0.3.0",
+      macHost: true,
+      clipboard: true,
+    });
+    expect(parseHostMessage('{"t":"hello","app":"0.3.0","features":"macHost"}')).toEqual({
+      t: "hello",
+      app: "0.3.0",
+      macHost: false,
+      clipboard: false,
+    });
     expect(parseHostMessage('{"t":"hello","app":"0 2"}')).toBeNull();
     expect(parseHostMessage('{"t":"hello"}')).toBeNull();
+  });
+});
+
+describe("clipboard text from the host", () => {
+  it("takes plain text and refuses empty, NUL or too long text", () => {
+    const text = "строка\t\"в кавычках\"\n";
+    expect(parseHostMessage(JSON.stringify({ t: "clipboard", text }))).toEqual({ t: "clipboard", text });
+    expect(parseHostMessage('{"t":"clipboard","text":""}')).toBeNull();
+    expect(parseHostMessage('{"t":"clipboard","text":"a\\u0000b"}')).toBeNull();
+    expect(parseHostMessage('{"t":"clipboard","text":5}')).toBeNull();
+    expect(isClipboardText("a".repeat(MAX_CLIPBOARD_TEXT_BYTES))).toBe(true);
+    expect(isClipboardText("a".repeat(MAX_CLIPBOARD_TEXT_BYTES + 1))).toBe(false);
+    // Cyrillic letters are two bytes each in UTF-8.
+    expect(isClipboardText("я".repeat(MAX_CLIPBOARD_TEXT_BYTES / 2 + 1))).toBe(false);
   });
 });
 
