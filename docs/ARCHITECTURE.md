@@ -13,8 +13,8 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 │ app/       bootstrap, tray, window lifecycle                             │
 │ device/    RemoteId, DeviceIdentity, SystemInfo                          │
 │ storage/   json_store (atomic), settings, history, paths                 │
-│ capture/   monitors, Windows Graphics Capture on a shared D3D11 device    │
-│ encoder/   GPU BGRA→NV12, Media Foundation H.264, Annex-B helpers         │
+│ capture/   monitors; Windows Graphics Capture / ScreenCaptureKit         │
+│ encoder/   Media Foundation / VideoToolbox H.264, Annex-B helpers        │
 │ media/     capture → encode pipeline thread, stats, MediaSink trait       │
 │ network/   LAN availability                                              │
 │ signaling/ protocol, LAN TCP transport, mDNS discovery                   │
@@ -33,7 +33,8 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `app::bootstrap` | Startup order: resolve paths → load settings → init logging → load identity/history → manage state → tray → network monitor → show window (unless started hidden by autostart). |
 | `app::tray` | Tray icon with *Show* / *Quit* in the interface language (`app::texts`); tooltip shows the Remote ID. |
 | `app::window` | Close-to-tray behaviour driven by `Settings::close_to_tray`; closing the request window declines. |
-| `app::CAN_HOST` | `true` on Windows only: elsewhere (macOS for now) the app only connects out; incoming connections are off on the server and refused on the LAN, host settings are hidden ([MACOS.md](MACOS.md)). |
+| `app::CAN_HOST` | `true` on Windows and macOS: elsewhere the app only connects out; incoming connections are off on the server and refused on the LAN, host settings are hidden. |
+| `app::permissions` | macOS «Screen Recording» and «Accessibility» (`CGPreflight…`/`CGRequest…Access`); commands `get_host_permissions` / `request_host_permission`, which opens the System Settings page once macOS stops prompting ([MACOS.md](MACOS.md)). |
 | `app::package` | Installed as MSIX (Microsoft Store): detects the package identity, start at sign-in through the package's `StartupTask`, no website update check (the Store updates). See [STORE.md](STORE.md). |
 | `app::approval` | Separate always-on-top window (`approval`, route `#/approval`) for an incoming request; same WebView2 arguments as the main window; closed when the approval step ends. |
 | `app::single_instance` | One running copy per Windows user and profile (named event `Local\uz.tezconnect.nexdesk.instance.<profile>`); a second launch shows the running window and exits. Two copies on the same data would log in with the same credentials, and the server would revoke one, which then registers under a new Remote ID. |
@@ -43,6 +44,8 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `input::mapping` | Fractions of the shared picture → desktop pixel of the shared monitor → `SendInput` absolute virtual-screen coordinates. |
 | `input::state` | Actions per message, held keys/buttons (let go on release, withdrawal, disconnect, end), 600 messages/s limit that never drops a release. |
 | `input::windows` | `Injector`: `SendInput` on its own thread; logs when Windows refuses (UIPI, secure desktop). |
+| `input::mac_keys` | Scan code → macOS virtual key (`kVK_*`) and modifier flags; platform-neutral so it is tested everywhere. |
+| `input::macos` | `Injector`: `CGEvent` posted at the HID tap on its own thread. Keeps what `SendInput` does not need: dragged events while a button is held, modifier flags on every event, click state for double clicks, wheel remainder. Reports a refusal when Accessibility is not allowed. A Mac host adds `macHost` to its hello; a PC viewer then swaps Ctrl and the Windows key so Ctrl+C copies on the Mac. |
 | `update` | Reads `https://tezconnect.uz/download/latest.json` (30 s after start, every 6 h, on demand): newer version available, below the minimum; download links limited to https tezconnect.uz. Event `update://status`. |
 | `security::verification` | Six-digit verification code from the host's and the viewer's DTLS fingerprints (SHA-256 via CNG); both sides compute it from the same offer and answer. |
 | `security::rate_limit` | LAN connection requests: 5 a minute per address, 30 in total. |
@@ -57,11 +60,13 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `storage::paths` | Data/log directories, optional dev profile (`NEXDESK_PROFILE`). |
 | `network::status` | Detects non-loopback IPv4 addresses; background task emits `network://status` on change. |
 | `capture` | `MonitorInfo`, `choose_monitor`. Windows backend in `capture::windows`: `d3d::GpuDevice` (one hardware D3D11 device, multithread-protected, plus its WinRT wrapper), `monitors` (EnumDisplayMonitors + effective DPI), `wgc::WgcCapture`. |
+| `capture::macos` | ScreenCaptureKit (macOS 12.3+): displays listed with Core Graphics in points (the space `CGEvent` uses); `SCStream` scaled to the stream size, NV12 (`420v`), cursor shown, queue depth 8; complete frames only, newest in a `FrameSlot`. Listing shareable content is where macOS checks Screen Recording. |
 | `capture::windows::wgc` | Windows Graphics Capture of one monitor. `FrameArrived` runs on a WinRT thread-pool thread: drops frames above the FPS limit, GPU-copies the frame into a texture we own and publishes it to a single-slot `FrameSlot` (newest frame only — no backlog, low latency). Handles resolution changes (`Recreate`) and monitor disconnect (`Closed` → `CaptureEnd::MonitorDisconnected`). Drop releases everything. |
 | `encoder` | `EncodedFrame`, `EncoderConfig`, `target_bitrate` (bits-per-pixel model per quality), `fit_even`. `h264` splits Annex-B, finds SPS, builds the `avc1.PPCCLL` codec string. |
 | `encoder::windows::nv12` | D3D11 video processor: BGRA → NV12 (BT.709, studio range) with optional downscale, into a ring of 4 GPU textures. |
 | `encoder::windows::mf` | `MfH264Encoder`. Tries hardware MFTs first (NVENC/QSV/AMF) with GPU textures through `IMFDXGIDeviceManager`; these are **async** — input only after `METransformNeedInput`, exactly one `ProcessOutput` per `METransformHaveOutput`. Falls back to the Microsoft software MFT (sync, system memory, capped at 1080p). Low-latency CBR, no B-frames, GOP = 5 s, keyframe on demand, runtime bitrate changes, SPS prepended to keyframes if the encoder keeps it out of band. |
-| `media` | `start(PipelineConfig, impl MediaSink) -> PipelineHandle`. One OS thread per pipeline: waits for a new frame (≤4 ms), converts, encodes, polls async output, re-sends the last frame after 1 s of a still screen, rebuilds the chain on resolution change, emits `PipelineStats` every second. `PipelineHandle` drop = stop + join. |
+| `encoder::macos` | `VtH264Encoder`: VideoToolbox, hardware, low-latency rate control when available, Constrained Baseline, no reordering, GOP 5 s, forced keyframes, runtime bitrate. AVCC output rewritten to Annex-B with SPS/PPS before keyframes. |
+| `media` | `start(PipelineConfig, impl MediaSink) -> PipelineHandle`. Windows and macOS each have their own loop (`media::windows`, `media::macos`). One OS thread per pipeline: waits for a new frame (≤4 ms), converts, encodes, polls async output, re-sends the last frame after 1 s of a still screen, rebuilds the chain on resolution change, emits `PipelineStats` every second. `PipelineHandle` drop = stop + join. |
 | `media::stats` | `StatsWindow` (fps, bitrate, capture→encoded latency) and `ProcessMonitor` (process CPU %/memory via sysinfo). |
 | `signaling` | `SignalMessage` protocol (JSON, `type`-tagged), `SignalingChannel` (typed queues over the LAN or the server; `peer()` is `None` through the server), `lan_tcp` (length-prefixed frames, listener with port fallback), `discovery` (mDNS advertise/resolve by Remote ID). See [NETWORK.md](NETWORK.md). |
 | `webrtc::host` | `HostPeer`: str0m `Rtc` + one UDP socket per LAN address (plus a server-reflexive candidate through the server); offer with an H.264 sendonly track and the `input` data channel; feeds packets/timeouts, sends frames, emits `PeerEvent`s (connected, keyframe request, bandwidth estimate, stats, closed). |

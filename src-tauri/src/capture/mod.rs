@@ -1,21 +1,26 @@
 //! Screen capture.
 //!
 //! Platform-neutral types live here; the Windows implementation (Windows Graphics
-//! Capture on a shared D3D11 device) lives in [`windows`]. Linux/macOS backends will
-//! implement the same shape: enumerate monitors, start a capture that publishes the
-//! latest frame into a [`FrameSlot`]-like structure, stop and release on drop.
+//! Capture on a shared D3D11 device) lives in `windows`, the macOS one
+//! (ScreenCaptureKit) in `macos`. Both enumerate monitors, start a capture that
+//! publishes the latest frame into a `FrameSlot`, and stop and release on drop.
 
 use serde::Serialize;
 
 #[cfg(windows)]
 pub mod windows;
 
+#[cfg(target_os = "macos")]
+pub mod macos;
+
 /// A physical display as seen by the capture backend. Coordinates are in physical
-/// pixels on the virtual desktop.
+/// pixels on the virtual desktop on Windows and in points on macOS: the space each
+/// platform's input injection uses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
-    /// Stable identifier for this session of Windows (GDI device name, e.g. `\\.\DISPLAY1`).
+    /// Stable identifier for this session: the GDI device name on Windows
+    /// (`\\.\DISPLAY1`), the Core Graphics display id on macOS.
     pub id: String,
     /// Human-friendly label such as "Display 1".
     pub name: String,
@@ -24,7 +29,8 @@ pub struct MonitorInfo {
     pub width: u32,
     pub height: u32,
     pub is_primary: bool,
-    /// Effective DPI scale (1.0 = 96 DPI).
+    /// Effective DPI scale (1.0 = 96 DPI on Windows); pixels per point on macOS, where
+    /// the rectangle above is in points.
     pub scale: f32,
 }
 

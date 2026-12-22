@@ -2,13 +2,17 @@
 //!
 //! The Windows implementation converts captured BGRA textures to NV12 on the GPU and
 //! encodes H.264 with Media Foundation (hardware MFT first, Microsoft software MFT as
-//! fallback). Output is an Annex-B byte stream, which both WebCodecs (preview) and
+//! fallback); the macOS one encodes ScreenCaptureKit's NV12 buffers with VideoToolbox.
+//! Output is an Annex-B byte stream, which both WebCodecs (preview) and
 //! WebRTC packetizers (stage 3) consume directly.
 
 pub mod h264;
 
 #[cfg(windows)]
 pub mod windows;
+
+#[cfg(target_os = "macos")]
+pub mod macos;
 
 use serde::Serialize;
 

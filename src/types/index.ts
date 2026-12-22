@@ -33,7 +33,7 @@ export interface DeviceOverview {
   system: SystemInfo;
   network: NetworkStatus;
   lan: LanService;
-  /** This computer can share its screen (Windows); otherwise it can only connect to others. */
+  /** This computer can share its screen (Windows, macOS); otherwise it can only connect to others. */
   canHost: boolean;
 }
 
@@ -101,6 +101,14 @@ export interface HistoryEntry {
   outcome: SessionOutcome;
   error: string | null;
 }
+
+/** macOS privacy permissions a Mac needs before it can be shared. */
+export interface HostPermissions {
+  screenRecording: boolean;
+  accessibility: boolean;
+}
+
+export type HostPermission = keyof HostPermissions;
 
 export interface AppInfo {
   name: string;

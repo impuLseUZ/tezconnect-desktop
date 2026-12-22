@@ -117,3 +117,27 @@ pub async fn pick_log_dir(app: AppHandle) -> AppResult<Option<String>> {
         }
     }
 }
+
+/// macOS privacy permissions hosting needs; `null` on platforms without them.
+#[tauri::command]
+pub fn get_host_permissions() -> Option<crate::app::permissions::HostPermissions> {
+    crate::app::permissions::current()
+}
+
+/// Asks macOS for a hosting permission, opening its page in System Settings when
+/// macOS no longer prompts on its own.
+#[tauri::command]
+pub fn request_host_permission(
+    app: AppHandle,
+    permission: crate::app::permissions::Permission,
+) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    if let Some(url) = crate::app::permissions::request(permission) {
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| AppError::Platform(format!("cannot open System Settings: {e}")))?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, permission);
+    Ok(())
+}

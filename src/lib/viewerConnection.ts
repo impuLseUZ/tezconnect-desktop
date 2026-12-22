@@ -28,6 +28,8 @@ export interface ViewerConnectionState {
   inputRefused: number;
   /** The host's Tez Connect version from its hello; null until it arrives. */
   peerVersion: string | null;
+  /** The host is a Mac (from its hello): Ctrl here is sent as Cmd there. */
+  peerMac: boolean;
 }
 
 const EMPTY: ViewerConnectionState = {
@@ -38,6 +40,7 @@ const EMPTY: ViewerConnectionState = {
   controlAllowed: false,
   inputRefused: 0,
   peerVersion: null,
+  peerMac: false,
 };
 
 /**
@@ -157,10 +160,11 @@ class ViewerConnection {
               void appService.logEvent(`viewer UI: the host ${controlAllowed ? "allowed" : "withdrew"} control`);
             }
           },
-          onPeerHello: (app) => {
-            if (this.state.sessionId !== sessionId || this.state.peerVersion === app) return;
-            this.set({ peerVersion: app });
-            void appService.logEvent(`viewer UI: host version ${app}`);
+          onPeerHello: (app, macHost) => {
+            if (this.state.sessionId !== sessionId) return;
+            if (this.state.peerVersion === app && this.state.peerMac === macHost) return;
+            this.set({ peerVersion: app, peerMac: macHost });
+            void appService.logEvent(`viewer UI: host version ${app}${macHost ? " (Mac)" : ""}`);
           },
           onInputRefused: () => {
             if (this.state.sessionId !== sessionId) return;

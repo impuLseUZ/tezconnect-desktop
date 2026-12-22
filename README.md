@@ -10,7 +10,7 @@ network. Built with **Rust**, **Tauri 2** and **React**. The website is [tezconn
   decodes it in WebView2. Connections go directly (WebRTC, ICE) or through a TURN relay when the direct path is
   blocked.
 - Interface in Uzbek (Latin, default), Russian and English.
-- macOS: a build that connects to other computers only (being tested); see [docs/MACOS.md](docs/MACOS.md).
+- macOS 12.3 or later: connects to other computers and can be connected to (screen sharing on the Mac is new and being tested); see [docs/MACOS.md](docs/MACOS.md).
 
 Internal code name: `nexdesk` (Cargo package, app identifier `uz.tezconnect.nexdesk`, mDNS service `_nexdesk._tcp`),
 kept so existing data folders, autostart entries and LAN compatibility survive the rename.
