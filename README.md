@@ -9,6 +9,8 @@ network. Built with **Rust**, **Tauri 2** and **React**. The website is [tezconn
 - Video is captured with Windows Graphics Capture and encoded in hardware (H.264, Media Foundation); the viewer
   decodes it in WebView2. Connections go directly (WebRTC, ICE) or through a TURN relay when the direct path is
   blocked.
+- While control is allowed, copied text is shared between the two computers and files can be sent both ways; each can
+  be turned off in Settings → Security.
 - Interface in Uzbek (Latin, default), Russian and English.
 - macOS 12.3 or later: connects to other computers and can be connected to (screen sharing on the Mac is new and being tested); see [docs/MACOS.md](docs/MACOS.md).
 
@@ -20,7 +22,7 @@ kept so existing data folders, autostart entries and LAN compatibility survive t
 - **Microsoft Store** — coming.
 - **Website**: [tezconnect.uz](https://tezconnect.uz) (Windows installer, with its SHA-256).
 - **GitHub**: [Releases](https://github.com/impuLseUZ/tezconnect-desktop/releases) — installers built by GitHub
-  Actions from the tagged source, and (from the release after 0.2.1) a portable `…_x64-portable.zip`: unpack it and run
+  Actions from the tagged source, and (from 0.3.0) a portable `…_x64-portable.zip`: unpack it and run
   `tezconnect.exe`, nothing is installed. The portable copy keeps its settings and sign-in in `%APPDATA%`, the
   same as the installed app, so only one of the two runs at a time; it needs WebView2, which Windows 11 has.
 
