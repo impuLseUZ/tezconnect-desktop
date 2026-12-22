@@ -25,6 +25,7 @@ pub mod commands;
 pub mod device;
 pub mod encoder;
 pub mod error;
+pub mod files;
 pub mod input;
 pub mod media;
 pub mod network;
@@ -84,6 +85,13 @@ pub fn run() {
             commands::app::request_host_permission,
             commands::clipboard::set_clipboard_sharing,
             commands::clipboard::write_clipboard,
+            commands::files::pick_files_to_send,
+            commands::files::cancel_file_transfer,
+            commands::files::receive_file_start,
+            commands::files::receive_file_write,
+            commands::files::receive_file_finish,
+            commands::files::receive_file_abort,
+            commands::files::reveal_received_file,
             commands::device::get_device_overview,
             commands::device::validate_remote_id,
             commands::settings::get_settings,

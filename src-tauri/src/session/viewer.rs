@@ -130,6 +130,8 @@ pub fn start(app: &AppHandle, input: &str) -> AppResult<SessionSnapshot> {
     let task_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let end = run(&task_app, id, target, &mut commands).await;
+        // Files from the host that did not finish are not kept.
+        task_app.state::<crate::files::ViewerFiles>().clear();
         task_app.state::<SessionManager>().finish(id, end);
     });
     Ok(snapshot)

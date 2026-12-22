@@ -10,6 +10,8 @@ pub struct Texts {
     pub tray_show: &'static str,
     pub tray_quit: &'static str,
     pub pick_log_dir: &'static str,
+    /// Title of the picker for files to send to the viewer.
+    pub pick_files_to_send: &'static str,
     /// Title of the separate incoming-request window.
     pub request_window: &'static str,
 }
@@ -29,18 +31,21 @@ pub fn texts(language: Language) -> Texts {
             tray_show: "Tez Connectni ochish",
             tray_quit: "Tez Connectdan chiqish",
             pick_log_dir: "Jurnallar papkasini tanlang",
+            pick_files_to_send: "Yuboriladigan fayllarni tanlang",
             request_window: "Tez Connect — ulanish soʻrovi",
         },
         Language::Ru => Texts {
             tray_show: "Открыть Tez Connect",
             tray_quit: "Выйти из Tez Connect",
             pick_log_dir: "Выберите папку для журналов",
+            pick_files_to_send: "Выберите файлы для отправки",
             request_window: "Tez Connect — запрос на подключение",
         },
         Language::En => Texts {
             tray_show: "Show Tez Connect",
             tray_quit: "Quit Tez Connect",
             pick_log_dir: "Choose log folder",
+            pick_files_to_send: "Choose files to send",
             request_window: "Tez Connect — connection request",
         },
     }

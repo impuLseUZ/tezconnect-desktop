@@ -82,6 +82,7 @@ pub fn setup(app: &mut App) -> AppResult<()> {
     app.manage(ServerService::new(handle.clone(), server_address));
     app.manage(UpdateService::new());
     app.manage(crate::clipboard::ViewerClipboard::default());
+    app.manage(crate::files::ViewerFiles::default());
 
     tray::create(&handle)?;
     network::status::spawn_monitor(handle.clone());

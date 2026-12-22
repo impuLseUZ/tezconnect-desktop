@@ -29,7 +29,8 @@
 - Remote control of other monitors (follows the monitor choice above); Pause/Break and browser/launcher keys
 - Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
 - [x] Shared clipboard for text, both ways, while control is allowed ([INPUT.md](INPUT.md))
-- File transfer
+- [x] File transfer both ways while control is allowed, to DownloadsTez Connect ([FILES.md](FILES.md))
+- Browsing the other computer's folders; resuming an interrupted file
 - Monitor switching UI and multi-monitor "show all" view
 - [x] macOS, connecting only: portable hashes, apple-crypto, Keychain, file-lock single instance, host features hidden, Cmd as Ctrl ([MACOS.md](MACOS.md)); needs a build and a check on a Mac
 - macOS as a host: ScreenCaptureKit capture, VideoToolbox H.264, CGEvent input, Screen Recording and Accessibility permissions

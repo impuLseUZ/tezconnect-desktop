@@ -1,12 +1,15 @@
-import { MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type ViewerStats } from "@/lib/viewerPeer";
+import { FileTransfers, type Outgoing } from "@/lib/fileTransfer";
+import { FILES_FEATURE, MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type ViewerStats } from "@/lib/viewerPeer";
 import { MinuteSummary } from "@/lib/minuteSummary";
 import { appVersion, FEATURES } from "@/lib/version";
 import { appService } from "@/services/app";
 import { clipboardService, type Copied } from "@/services/clipboard";
+import { filesService } from "@/services/files";
 import { errorMessage } from "@/services/ipc";
 import { sessionService } from "@/services/session";
+import { useSettingsStore } from "@/stores/settings";
 import type { InputMessage } from "@/lib/remoteInput";
-import type { RemoteCandidate, SessionSnapshot, ViewerFailure, WebCandidate } from "@/types";
+import type { RemoteCandidate, SessionSnapshot, Transfer, ViewerFailure, WebCandidate } from "@/types";
 
 /** LAN: how long a dropped WebRTC path may take to recover before the session is lost. */
 const RECOVERY_MS = 8000;
@@ -35,6 +38,14 @@ export interface ViewerConnectionState {
   peerClipboard: boolean;
   /** Counts copies here too long to send to the host (0 = none). */
   clipboardTooLarge: number;
+  /** The host takes files (from its hello). */
+  peerFiles: boolean;
+  /** Files can go both ways now: control allowed, both sides take files, channel open. */
+  filesAllowed: boolean;
+  /** Files sent and received in this session. */
+  transfers: Transfer[];
+  /** The last file from the host that was saved here. */
+  lastSaved: Transfer | null;
 }
 
 const EMPTY: ViewerConnectionState = {
@@ -48,7 +59,14 @@ const EMPTY: ViewerConnectionState = {
   peerMac: false,
   peerClipboard: false,
   clipboardTooLarge: 0,
+  peerFiles: false,
+  filesAllowed: false,
+  transfers: [],
+  lastSaved: null,
 };
+
+/** This computer's "file transfer" setting. */
+const shareFiles = () => useSettingsStore.getState().settings?.shareFiles ?? true;
 
 /**
  * Owns the viewer's RTCPeerConnection for the current outgoing session, independent of
@@ -76,6 +94,9 @@ class ViewerConnection {
   private clipboardWanted = false;
   private clipboardOn = false;
   private copiedSubscribed = false;
+  /** Files on the host's `files` channel, once it opened. */
+  private files: FileTransfers | null = null;
+  private filesOpen = false;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -87,6 +108,16 @@ class ViewerConnection {
   /** Remote control: one input message for the host (dropped if control is not allowed). */
   sendInput = (message: InputMessage) => {
     if (this.state.controlAllowed) this.peer?.sendInput(message);
+  };
+
+  /** Files picked or dropped here, for the host (ignored while transfer is off). */
+  sendFiles = (files: Outgoing[]) => {
+    if (this.state.filesAllowed) this.files?.send(files);
+  };
+
+  /** Stops one file. */
+  cancelFile = (key: string) => {
+    this.files?.cancel(key);
   };
 
   /** Called with every session snapshot. */
@@ -143,7 +174,55 @@ class ViewerConnection {
   private set(patch: Partial<ViewerConnectionState>) {
     this.state = { ...this.state, ...patch };
     this.updateClipboard();
+    const filesAllowed =
+      this.filesOpen && this.state.sessionId !== null && this.state.controlAllowed && this.state.peerFiles && shareFiles();
+    if (filesAllowed !== this.state.filesAllowed) {
+      this.state = { ...this.state, filesAllowed };
+      this.files?.setAllowed(filesAllowed);
+      void appService.logEvent(`viewer UI: file transfer ${filesAllowed ? "possible" : "off"}`);
+    }
     this.listeners.forEach((l) => l());
+  }
+
+  /** The host's `files` channel opened. */
+  private openFiles(sessionId: string, channel: RTCDataChannel) {
+    if (this.state.sessionId !== sessionId) return;
+    this.files?.dispose();
+    const files = new FileTransfers(
+      channel,
+      {
+        start: (name, size) => filesService.receiveStart(name, size),
+        write: (id, bytes) => filesService.receiveWrite(id, bytes),
+        finish: (id) => filesService.receiveFinish(id),
+        abort: (id) => filesService.receiveAbort(id),
+      },
+      (transfers) => {
+        if (this.files === files) this.set({ transfers });
+      },
+      (saved) => {
+        if (this.files === files) this.set({ lastSaved: saved });
+      },
+    );
+    channel.addEventListener("message", (e: MessageEvent<string | ArrayBuffer>) => files.onMessage(e.data));
+    channel.addEventListener("close", () => {
+      if (this.files !== files) return;
+      this.filesOpen = false;
+      this.set({});
+    });
+    this.files = files;
+    this.filesOpen = channel.readyState === "open";
+    if (!this.filesOpen) {
+      channel.addEventListener(
+        "open",
+        () => {
+          if (this.files !== files) return;
+          this.filesOpen = true;
+          this.set({});
+        },
+        { once: true },
+      );
+    }
+    this.set({});
   }
 
   /** Shares copied text while the host allows control and shares it too. */
@@ -214,13 +293,14 @@ class ViewerConnection {
               void appService.logEvent(`viewer UI: the host ${controlAllowed ? "allowed" : "withdrew"} control`);
             }
           },
-          onPeerHello: (app, macHost, peerClipboard) => {
+          onPeerHello: (app, macHost, peerClipboard, peerFiles) => {
             if (this.state.sessionId !== sessionId) return;
             const s = this.state;
-            if (s.peerVersion === app && s.peerMac === macHost && s.peerClipboard === peerClipboard) return;
-            this.set({ peerVersion: app, peerMac: macHost, peerClipboard });
+            if (s.peerVersion === app && s.peerMac === macHost && s.peerClipboard === peerClipboard && s.peerFiles === peerFiles) return;
+            this.set({ peerVersion: app, peerMac: macHost, peerClipboard, peerFiles });
             void appService.logEvent(`viewer UI: host version ${app}${macHost ? " (Mac)" : ""}`);
           },
+          onFilesChannel: (channel) => this.openFiles(sessionId, channel),
           onClipboard: (text) => {
             if (this.state.sessionId !== sessionId || !this.clipboardOn) return;
             void clipboardService.write(text).catch(() => undefined);
@@ -235,7 +315,7 @@ class ViewerConnection {
           iceServers: snapshot.iceServers,
           trickle: snapshot.viaServer,
           relayOnly: snapshot.relayOnly,
-          hello: async () => ({ app: await appVersion(), features: FEATURES }),
+          hello: async () => ({ app: await appVersion(), features: shareFiles() ? [...FEATURES, FILES_FEATURE] : FEATURES }),
         },
       );
     } catch (e) {
@@ -328,6 +408,9 @@ class ViewerConnection {
 
   private close() {
     this.clearRecovery();
+    this.files?.dispose();
+    this.files = null;
+    this.filesOpen = false;
     this.peer?.close();
     this.peer = null;
     this.answeredRevision = 0;

@@ -41,7 +41,9 @@ use crate::storage::settings::VideoQuality;
 use crate::utils::sync;
 use crate::utils::time::now_ms;
 use super::control::Control;
+use super::files::{HostFiles, Out};
 use super::summary::SummaryWindow;
+use crate::files::{FILES_FEATURE, TransfersUpdate};
 use crate::input::protocol::CLIPBOARD_FEATURE;
 use crate::input::{HostMessage, Rect};
 use crate::webrtc::{BitrateController, HostPeer, NetStats, PeerEvent, PeerOptions};
@@ -389,6 +391,14 @@ struct Streaming {
     share_clipboard: bool,
     /// The viewer said in its hello that it shares copied text.
     viewer_shares_clipboard: bool,
+    /// Files both ways; possible only while control is allowed and video flows.
+    files: HostFiles,
+    /// The "file transfer" setting when the session started.
+    share_files: bool,
+    /// The viewer said in its hello that it takes files.
+    viewer_takes_files: bool,
+    /// The viewer opened the `files` channel.
+    files_open: bool,
 }
 
 impl Streaming {
@@ -439,7 +449,7 @@ impl Streaming {
                 }
                 PeerEvent::InputOpen => {
                     if let Some(end) = self
-                        .send_to_viewer(&HostMessage::hello())
+                        .send_to_viewer(&HostMessage::hello(self.share_files))
                         .or_else(|| self.send_control_state())
                     {
                         return Some(end);
@@ -451,10 +461,16 @@ impl Streaming {
                     if let Some(hello) = reply.hello {
                         tracing::info!(app = %hello.app, features = ?hello.features, "viewer version");
                         self.viewer_shares_clipboard = hello.features.iter().any(|f| f == CLIPBOARD_FEATURE);
-                        self.app
-                            .state::<SessionManager>()
-                            .update(self.id, |s| s.peer_app_version = Some(hello.app));
+                        self.viewer_takes_files = hello.features.iter().any(|f| f == FILES_FEATURE);
+                        let files_available = self.share_files && self.viewer_takes_files;
+                        self.app.state::<SessionManager>().update(self.id, |s| {
+                            s.peer_app_version = Some(hello.app);
+                            s.files_available = files_available;
+                        });
                         self.update_clipboard();
+                        if let Some(end) = self.update_files() {
+                            return Some(end);
+                        }
                     }
                     if let Some(text) = reply.clipboard {
                         match &self.clipboard {
@@ -469,6 +485,33 @@ impl Streaming {
                     }
                 }
                 PeerEvent::InputClosed => self.control.release_all("the input channel closed"),
+                PeerEvent::FilesOpen => {
+                    self.files_open = true;
+                    if let Some(end) = self.update_files() {
+                        return Some(end);
+                    }
+                }
+                PeerEvent::FilesText(data) => {
+                    let out = self.files.on_text(&data);
+                    if let Some(end) = self.send_files(out) {
+                        return Some(end);
+                    }
+                }
+                PeerEvent::FilesData(data) => {
+                    let out = self.files.on_data(data);
+                    if let Some(end) = self.send_files(out) {
+                        return Some(end);
+                    }
+                }
+                // Room on the channel again: the loop feeds it on its next turn.
+                PeerEvent::FilesWritable => {}
+                PeerEvent::FilesClosed => {
+                    self.files_open = false;
+                    self.files.close();
+                    if let Some(end) = self.update_files() {
+                        return Some(end);
+                    }
+                }
                 PeerEvent::Closed => return Some(SessionEnd::RemoteEnded),
             }
         }
@@ -488,7 +531,59 @@ impl Streaming {
             .state::<SessionManager>()
             .update(self.id, |s| s.control_allowed = allowed);
         self.update_clipboard();
-        self.send_control_state()
+        self.send_control_state().or_else(|| self.update_files())
+    }
+
+    /// Files can go both ways only while control is allowed, video flows, the setting
+    /// is on, the viewer takes files and its channel is open.
+    fn update_files(&mut self) -> Option<SessionEnd> {
+        let want = self.share_files
+            && self.viewer_takes_files
+            && self.files_open
+            && self.control.allowed
+            && self.pipeline.is_some();
+        let out = self.files.set_allowed(want);
+        self.send_files(out)
+    }
+
+    /// Sends what file transfer produced on the `files` channel.
+    fn send_files(&mut self, out: Vec<Out>) -> Option<SessionEnd> {
+        for message in out {
+            let (binary, bytes) = match &message {
+                Out::Text(text) => (false, text.as_bytes()),
+                Out::Data(data) => (true, data.as_slice()),
+            };
+            match self.peer.send_files_message(binary, bytes) {
+                Ok((true, events)) => {
+                    if let Some(end) = self.on_events(events) {
+                        return Some(end);
+                    }
+                }
+                Ok((false, events)) => {
+                    tracing::debug!(binary, "not sent: the files channel is not ready");
+                    if binary {
+                        // A lost piece would corrupt the file: stop it.
+                        let more = self.files.send_failed();
+                        if let Some(end) = self.on_events(events).or_else(|| self.send_files(more)) {
+                            return Some(end);
+                        }
+                        break;
+                    }
+                    if let Some(end) = self.on_events(events) {
+                        return Some(end);
+                    }
+                }
+                Err(e) => tracing::debug!("not sent on the files channel: {e}"),
+            }
+        }
+        None
+    }
+
+    /// The file list for the interface here, when it changed.
+    fn publish_files(&mut self) {
+        if let Some(transfers) = self.files.take_update(std::time::Instant::now()) {
+            self.app.state::<SessionManager>().emit_transfers(&TransfersUpdate { session_id: self.id, transfers });
+        }
     }
 
     /// Starts or stops sharing copied text: only while control is allowed, video
@@ -573,7 +668,7 @@ impl Streaming {
                     s.connected_at_ms = Some(now_ms());
                 });
                 self.update_clipboard();
-                None
+                self.update_files()
             }
             Err(e) => Some(SessionEnd::error(e.to_string())),
         }
@@ -717,7 +812,7 @@ async fn stream(
         return SessionEnd::ConnectionLost;
     }
 
-    let (config, share_clipboard) = match sync::read(&app.state::<AppState>().settings) {
+    let (config, share_clipboard, share_files) = match sync::read(&app.state::<AppState>().settings) {
         Ok(s) => (
             PipelineConfig {
                 monitor_id: None,
@@ -725,9 +820,18 @@ async fn stream(
                 quality: s.video_quality,
             },
             s.share_clipboard,
+            s.share_files,
         ),
         Err(e) => return SessionEnd::error(e.to_string()),
     };
+    let received_dir = match crate::files::received_dir(app) {
+        Ok(dir) => Some(dir),
+        Err(e) => {
+            tracing::warn!("files from the viewer cannot be saved: {e}");
+            None
+        }
+    };
+    let (files, mut saved_rx) = HostFiles::new(received_dir);
     let (media_tx, mut media_rx) = mpsc::channel::<MediaMsg>(MEDIA_QUEUE);
     let (copied_tx, mut copied_rx) = mpsc::unbounded_channel::<Copied>();
     let mut s = Streaming {
@@ -753,6 +857,10 @@ async fn stream(
         copied_tx,
         share_clipboard,
         viewer_shares_clipboard: false,
+        files,
+        share_files,
+        viewer_takes_files: false,
+        files_open: false,
     };
     let mut answered = false;
     // Viewer candidates that arrived before its answer (server only).
@@ -777,6 +885,9 @@ async fn stream(
             ended_remotely = true;
             break SessionEnd::ConnectionLost;
         }
+        s.publish_files();
+        let can_send_file = s.files.is_sending() && s.peer.files_writable();
+        let files_due = s.files.update_due().map(Instant::from_std);
         let peer_deadline = Instant::from_std(s.peer.deadline());
         let has_deadline = s.deadline.is_some();
         let phase_deadline = s
@@ -792,6 +903,14 @@ async fn stream(
             command = commands.recv() => match command {
                 Some(SessionCommand::End) | None => Some(SessionEnd::LocalEnded),
                 Some(SessionCommand::SetControl(allowed)) => s.set_control(allowed),
+                Some(SessionCommand::SendFiles(paths)) => {
+                    let out = s.files.send(paths);
+                    s.send_files(out)
+                }
+                Some(SessionCommand::CancelFile(key)) => {
+                    let out = s.files.cancel(&key);
+                    s.send_files(out)
+                }
                 Some(_) => None,
             },
             message = channel.recv() => match message {
@@ -856,6 +975,15 @@ async fn stream(
             },
             Some(msg) = media_rx.recv() => s.on_media(msg),
             Some(copied) = copied_rx.recv() => s.on_copied(copied),
+            Some(saved) = saved_rx.recv() => {
+                let out = s.files.on_saved(saved);
+                s.send_files(out)
+            }
+            chunk = s.files.next_chunk(), if can_send_file => {
+                let out = s.files.on_chunk(chunk);
+                s.send_files(out)
+            }
+            _ = tokio::time::sleep_until(files_due.unwrap_or_else(|| Instant::now() + far_future)), if files_due.is_some() => None,
             _ = tokio::time::sleep_until(phase_deadline), if has_deadline => {
                 let Some((_, end)) = s.deadline.take() else { continue };
                 let now = Instant::now();
@@ -925,6 +1053,8 @@ async fn stream(
     // ending), close DTLS, release the relays, stop capture.
     s.control.release_all("the session ended");
     s.clipboard = None;
+    s.files.close();
+    s.publish_files();
     s.peer.close();
     if let Some(pipeline) = s.pipeline.take() {
         let _ = tokio::task::spawn_blocking(move || pipeline.stop()).await;

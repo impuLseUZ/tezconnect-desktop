@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod clipboard;
+pub mod files;
 pub mod device;
 pub mod history;
 pub mod preview;

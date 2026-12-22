@@ -38,10 +38,19 @@ use super::turn::transport::{self, TurnLink, TurnNet};
 use super::turn::{AllocEvent, Allocation, Credentials, TurnTransport, TurnUrl, parse_turn_url, relayable};
 use crate::encoder::{EncodedFrame, MIN_BITRATE_BPS};
 use crate::error::{AppError, AppResult};
+use crate::files::FILES_CHANNEL;
 use crate::server::protocol::IceServer;
 
 /// Label of the data channel that carries keyboard and mouse events.
 pub const INPUT_CHANNEL: &str = "input";
+/// Data accepted by all channels together before it is acknowledged. Above the
+/// 128 KiB default, so a file in flight (at most [`FILES_HIGH_WATER`]) and a long
+/// clipboard message both fit and leave room for the mouse.
+const SCTP_MAX_BUFFERED: usize = 4 * 1024 * 1024;
+/// File bytes are queued only while the `files` channel holds less than this…
+const FILES_HIGH_WATER: usize = 1024 * 1024;
+/// …and the session hears again ([`PeerEvent::FilesWritable`]) below this.
+const FILES_LOW_WATER: usize = 256 * 1024;
 /// H.264 Constrained Baseline, level 3.1 in SDP. Levels are asymmetric, so the encoder
 /// may use a higher level for large screens.
 const H264_PROFILE_LEVEL_ID: u32 = 0x42e01f;
@@ -109,6 +118,16 @@ pub enum PeerEvent {
     Input(Vec<u8>),
     /// The `input` channel closed.
     InputClosed,
+    /// The viewer opened the `files` data channel.
+    FilesOpen,
+    /// A text message on the `files` channel (not yet validated).
+    FilesText(Vec<u8>),
+    /// A binary message on the `files` channel: bytes of a file.
+    FilesData(Vec<u8>),
+    /// The `files` channel has room again.
+    FilesWritable,
+    /// The `files` channel closed.
+    FilesClosed,
     /// The engine shut down (DTLS closed).
     Closed,
 }
@@ -244,6 +263,8 @@ pub struct HostPeer {
     selected: Option<(SocketAddr, SocketAddr)>,
     /// The `input` data channel, once open.
     input_channel: Option<ChannelId>,
+    /// The `files` data channel, once open.
+    files_channel: Option<ChannelId>,
     out: Vec<PeerEvent>,
 }
 
@@ -355,6 +376,7 @@ impl HostPeer {
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .clear_codecs()
             .enable_bwe(Some(Bitrate::bps(u64::from(initial_bitrate))))
+            .set_sctp_max_buffered_amount(SCTP_MAX_BUFFERED)
             .set_stats_interval(Some(Duration::from_secs(1)));
         config.codec_config().add_h264(
             H264_PT.into(),
@@ -376,6 +398,7 @@ impl HostPeer {
         let mut change = rtc.sdp_api();
         let video = change.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
         change.add_channel(INPUT_CHANNEL.into());
+        change.add_channel(FILES_CHANNEL.into());
         let (offer, pending) = change
             .apply()
             .ok_or_else(|| AppError::Internal("WebRTC offer has no changes".into()))?;
@@ -416,6 +439,7 @@ impl HostPeer {
             remote_ips: HashSet::new(),
             selected: None,
             input_channel: None,
+            files_channel: None,
             out: Vec::new(),
         };
         if options.relay_only {
@@ -1074,6 +1098,26 @@ impl HostPeer {
         Ok((sent, self.drain()?))
     }
 
+    /// Sends one message on the `files` channel. False when the channel is not open or
+    /// all channels together hold too much.
+    pub fn send_files_message(&mut self, binary: bool, data: &[u8]) -> AppResult<(bool, Vec<PeerEvent>)> {
+        let sent = match self.files_channel.and_then(|id| self.rtc.channel(id)) {
+            Some(mut channel) => channel
+                .write(binary, data)
+                .map_err(|e| AppError::Platform(format!("cannot send on the files channel: {e}")))?,
+            None => false,
+        };
+        Ok((sent, self.drain()?))
+    }
+
+    /// Whether more file bytes may be queued now.
+    pub fn files_writable(&mut self) -> bool {
+        match self.files_channel.and_then(|id| self.rtc.channel(id)) {
+            Some(mut channel) => channel.buffered_amount() < FILES_HIGH_WATER,
+            None => false,
+        }
+    }
+
     /// Tells the estimator what the encoder would like to send.
     ///
     /// A still desktop produces almost no data, and the estimate would sink with it;
@@ -1249,15 +1293,32 @@ impl HostPeer {
                 if label == INPUT_CHANNEL {
                     self.input_channel = Some(id);
                     out.push(PeerEvent::InputOpen);
+                } else if label == FILES_CHANNEL {
+                    self.files_channel = Some(id);
+                    if let Some(mut channel) = self.rtc.channel(id) {
+                        channel.set_buffered_amount_low_threshold(FILES_LOW_WATER);
+                    }
+                    out.push(PeerEvent::FilesOpen);
                 }
             }
             Event::ChannelData(ChannelData { id, data, .. }) if Some(id) == self.input_channel => {
                 out.push(PeerEvent::Input(data));
             }
+            Event::ChannelData(ChannelData { id, binary, data }) if Some(id) == self.files_channel => {
+                out.push(if binary { PeerEvent::FilesData(data) } else { PeerEvent::FilesText(data) });
+            }
+            Event::ChannelBufferedAmountLow(id) if Some(id) == self.files_channel => {
+                out.push(PeerEvent::FilesWritable);
+            }
             Event::ChannelClose(id) if Some(id) == self.input_channel => {
                 tracing::info!("input data channel closed");
                 self.input_channel = None;
                 out.push(PeerEvent::InputClosed);
+            }
+            Event::ChannelClose(id) if Some(id) == self.files_channel => {
+                tracing::info!("files data channel closed");
+                self.files_channel = None;
+                out.push(PeerEvent::FilesClosed);
             }
             Event::Closed => out.push(PeerEvent::Closed),
             _ => {}

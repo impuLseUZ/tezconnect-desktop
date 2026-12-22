@@ -10,7 +10,7 @@ use crate::utils::sync;
 
 /// Whether this computer is viewing another one right now. `Negotiating` counts: the
 /// host's "control allowed" can arrive before the interface reports the connection.
-fn viewing(app: &AppHandle) -> AppResult<bool> {
+pub(crate) fn viewing(app: &AppHandle) -> AppResult<bool> {
     let current = app.state::<SessionManager>().current()?;
     Ok(current.is_some_and(|s| {
         s.role == Role::Viewer && matches!(s.phase, Phase::Negotiating | Phase::Active)

@@ -7,6 +7,7 @@
 //! the UI to the task, publishes changes as `session://changed` and records history.
 
 mod control;
+mod files;
 pub mod host;
 mod summary;
 pub mod listener;
@@ -227,6 +228,9 @@ pub struct SessionSnapshot {
     /// Host: the viewer's Tez Connect version from its hello on the input channel;
     /// `None` until it arrives (versions before 0.2.0 send none).
     pub peer_app_version: Option<String>,
+    /// Host: files can go both ways while control is allowed (this computer's setting
+    /// is on and the viewer takes files).
+    pub files_available: bool,
     pub end: Option<SessionEnd>,
 }
 
@@ -331,6 +335,10 @@ pub enum SessionCommand {
     Respond { accept: bool, allow_control: bool },
     /// Host: allow or withdraw mouse and keyboard control during the session.
     SetControl(bool),
+    /// Host: files the person here picked to send to the viewer.
+    SendFiles(Vec<std::path::PathBuf>),
+    /// Host: stop sending or receiving a file (its `Transfer::key`).
+    CancelFile(String),
     /// Viewer: the WebView's answer to the offer.
     Answer(String),
     /// Viewer: a candidate the WebView gathered (trickled to the host via the server).
@@ -455,6 +463,7 @@ impl SessionManager {
             verification_code: None,
             approval_in_window: false,
             peer_app_version: None,
+            files_available: false,
             end: None,
         };
         inner.active = Some(Active {
@@ -545,6 +554,12 @@ impl SessionManager {
     pub(crate) fn emit_host_stats(&self, stats: &HostStats) {
         if let Err(e) = self.app.emit(HOST_STATS_EVENT, stats) {
             tracing::debug!("cannot emit host stats: {e}");
+        }
+    }
+
+    pub(crate) fn emit_transfers(&self, update: &crate::files::TransfersUpdate) {
+        if let Err(e) = self.app.emit(crate::files::TRANSFERS_EVENT, update) {
+            tracing::debug!("cannot emit the file list: {e}");
         }
     }
 
