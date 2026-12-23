@@ -120,6 +120,11 @@ class ViewerConnection {
     this.files?.cancel(key);
   };
 
+  /** A session that is already running, but whose connection this page does not hold. */
+  lostByReload(snapshot: SessionSnapshot): boolean {
+    return snapshot.role === "viewer" && snapshot.phase === "active" && this.state.sessionId !== snapshot.id;
+  }
+
   /** Called with every session snapshot. */
   sync(snapshot: SessionSnapshot | null) {
     this.listenForCandidates();

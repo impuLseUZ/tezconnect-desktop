@@ -526,7 +526,6 @@
     "version": {
       "mineOlder": "You have Tez Connect {{mine}}, the other side has {{theirs}}. Update Tez Connect: some features may not work.",
       "theirsOlder": "The other side has an older Tez Connect ({{theirs}}; you have {{mine}}). Ask them to update: control or the verification code may not work.",
-      "theirsUnknown": "The other side uses an older Tez Connect. Ask them to update: some features may not work.",
       "peer": "Other side's version"
     }
   },
