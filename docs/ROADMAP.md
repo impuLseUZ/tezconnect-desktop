@@ -25,7 +25,7 @@
 - Backend API: accounts, address book, authorization
 - Unattended access with a password (stored only as an Argon2id hash)
 - Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
-- Capturing the Win key and system shortcuts on the viewer side (low-level keyboard hook)
+- [x] Win key and system shortcuts sent from a Windows viewer (low-level keyboard hook), shortcuts menu in the session ([INPUT.md](INPUT.md))
 - Pause/Break and browser/launcher keys
 - Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
 - [x] Shared clipboard for text, both ways, while control is allowed ([INPUT.md](INPUT.md))
@@ -37,5 +37,6 @@
 - Linux (PipeWire capture, VA-API) port.
   Risk: WebKitGTK WebRTC support for the viewer on Linux.
 - [ ] Microsoft Store: MSIX package (`src-tauri/msix`), StartupTask autostart, Store updates ([STORE.md](STORE.md)); waiting for the Partner Center identity
-- Signed installers and auto-update
+- [x] Auto-update of the copy installed on Windows, with the project's own signature ([VERSIONS.md](VERSIONS.md))
+- Installers signed with a certificate (Windows, Apple); auto-update on macOS needs it
 - Server sessions: retrying `session.request` with the same request id after a reconnect

@@ -75,6 +75,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # What an installed copy does to update itself (src-tauri/src/update/install.rs): the installer
+      # must close the running program, replace it without questions and start it again in the tray.
+      - name: Check that an update replaces a running copy
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe).FullName
+          $app = "$env:LOCALAPPDATA\Tez Connect\tezconnect.exe"
+          Start-Process $setup -ArgumentList "/S" -Wait
+          if (-not (Test-Path (Join-Path (Split-Path $app) "uninstall.exe"))) { throw "not installed as expected" }
+          $old = Start-Process $app -ArgumentList "--autostart" -PassThru
+          Start-Sleep 5
+          if ($old.HasExited) { throw "the program did not keep running" }
+          $update = Start-Process $setup -ArgumentList "/S", "/UPDATE", "/R", "/ARGS", "--autostart" -PassThru
+          if (-not $update.WaitForExit(90000)) { throw "the installer did not finish: is it asking something?" }
+          if ($update.ExitCode -ne 0) { throw "the installer ended with $($update.ExitCode)" }
+          if (-not $old.WaitForExit(5000)) { throw "the old copy is still running" }
+          Start-Sleep 5
+          $new = Get-CimInstance Win32_Process -Filter "Name='tezconnect.exe'"
+          if (-not $new) { throw "the new copy was not started" }
+          $new | ForEach-Object { Write-Host "running: $($_.CommandLine)" }
+          if ($new.CommandLine -notmatch "--autostart") { throw "the switches did not reach the new copy" }
+          Stop-Process -Id $new.ProcessId -Force
+
       # The same tezconnect.exe the installer contains, to run without installing. Settings and sign-in still
       # live in %APPDATA%, like the installed app; WebView2 must already be on the computer (it is on Windows 11).
       - name: Pack the portable version
@@ -102,6 +125,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: tez-connect-windows-unsigned-${{ github.sha }}
@@ -126,6 +151,19 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
 
+      # After SignPath, which changes the file. The website publishes the result in latest.json.
+      - name: Sign the installer as an update
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          FOLDER: ${{ steps.sign.outcome == 'success' && 'signed' || 'unsigned' }}
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "the tag is $env:GITHUB_REF_NAME, the version $version" }
+          $setup = (Get-ChildItem "$env:FOLDER/*.exe").FullName
+          node scripts/sign-update.mjs $setup $version "Tez.Connect_${version}_update-windows.json"
+          if ($LASTEXITCODE) { throw "the update was not signed" }
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
@@ -134,3 +172,4 @@ jobs:
           files: |
             ${{ steps.sign.outcome == 'success' && 'signed/*.exe' || 'unsigned/*.exe' }}
             portable/*.zip
+            Tez.Connect_*_update-windows.json

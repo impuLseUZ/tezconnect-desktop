@@ -297,6 +297,19 @@ export function SettingsPage() {
               />
             }
           />
+          {!isMacViewer() && (
+            <Row
+              label={t("settings.general.sendSystemKeys")}
+              help={t("settings.general.sendSystemKeysHelp")}
+              control={
+                <Switch
+                  checked={settings.sendSystemKeys}
+                  onCheckedChange={(v) => void save({ sendSystemKeys: v })}
+                  aria-label={t("settings.general.sendSystemKeys")}
+                />
+              }
+            />
+          )}
           {isMacViewer() && (
             <Row
               label={t("settings.general.macCmdAsCtrl")}
@@ -531,6 +544,20 @@ export function SettingsPage() {
                   checked={settings.checkUpdates}
                   onCheckedChange={(v) => void save({ checkUpdates: v })}
                   aria-label={t("update.auto")}
+                />
+              }
+            />
+          )}
+          {info?.selfUpdate && (
+            <Row
+              label={t("update.autoInstall")}
+              help={t("update.autoInstallHelp")}
+              control={
+                <Switch
+                  checked={settings.installUpdates}
+                  disabled={!settings.checkUpdates}
+                  onCheckedChange={(v) => void save({ installUpdates: v })}
+                  aria-label={t("update.autoInstall")}
                 />
               }
             />

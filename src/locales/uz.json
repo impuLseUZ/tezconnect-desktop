@@ -162,6 +162,8 @@
       "startMinimizedHelp": "Windows bilan ishga tushganda oyna ochilmaydi, Tez Connect bildirishnomalar sohasida qoladi.",
       "closeToTray": "Oyna yopilganda ishlashda davom etish",
       "closeToTrayHelp": "Oynani yopish Tez Connectni bildirishnomalar sohasiga yashiradi. Dasturdan chiqish uchun traydagi menyudan foydalaning.",
+      "sendSystemKeys": "Win va Alt+Tab — masofadagi kompyuterga",
+      "sendSystemKeysHelp": "Boshqarish paytida Win bilan birikmalar, Alt+Tab, Ctrl+Esc va boshqa tizim tugmalari masofadagi kompyuterda ishlaydi. Win+L va Ctrl+Alt+Del ni Windows shu kompyuterda qoldiradi.",
       "macCmdAsCtrl": "Cmd Ctrl kabi ishlaydi",
       "macCmdAsCtrlHelp": "Windows kompyuterini boshqarganda Cmd+C, Cmd+V va Cmd bilan boshqa birikmalar Ctrl+C, Ctrl+V kabi ishlaydi."
     },
@@ -263,6 +265,8 @@
       "displayGone": "Tanlangan displey endi ulanmagan.",
       "remoteIdDigits": "ID roppa-rosa 9 ta raqamdan iborat.",
       "remoteIdLeadingZero": "ID 0 bilan boshlanmaydi.",
+      "updateSession": "Avval seansni tugating: yangilash Tez Connectni qayta ishga tushiradi.",
+      "noUpdate": "Bu nusxa oʻzini yangilay olmaydi. Yangi versiyani saytdan yuklab oling.",
       "sessionEnded": "Bu seans allaqachon tugagan.",
       "ownId": "Bu shu kompyuterning oʻz IDsi. Boshqa kompyuterda koʻrsatilgan IDni kiriting.",
       "invalidTarget": "9 xonali ID yoki 192.168.1.20 kabi IPv4 manzilni kiriting.",
@@ -379,6 +383,9 @@
       "closeStats": "Ulanish tafsilotlarini yopish",
       "control": "Boshqarish",
       "controlHint": "Sichqoncha va klaviatura masofadagi kompyuterni boshqaradi. Win, Alt+Tab va Ctrl+Alt+Del uzatilmaydi.",
+      "controlHintAll": "Sichqoncha va klaviatura, Win va Alt+Tab ham, masofadagi kompyuterni boshqaradi. Klaviaturani qaytarish uchun yuqori panelni bosing.",
+      "keys": "Tugma birikmalari",
+      "keysPress": "Masofadagi kompyuterda bosish",
       "controlGranted": "Kompyuter egasi boshqarishga ruxsat berdi",
       "controlRevoked": "Kompyuter egasi boshqarishni taqiqladi",
       "exitFullscreen": "Toʻliq ekrandan chiqish",
@@ -587,6 +594,13 @@
     "openFailed": "Yuklab olish sahifasini ochib boʻlmadi",
     "notChecked": "Hali tekshirilmagan.",
     "auto": "Yangilanishlarni avtomatik tekshirish",
-    "autoHelp": "Ishga tushganda va kuniga bir marta Tez Connect tezconnect.uz saytidan yangi versiya chiqqanini soʻraydi. Faqat dastur versiyasi va platforma yuboriladi. Oʻchirilgan boʻlsa, faqat «Tekshirish» tugmasi bosilganda tekshiriladi."
+    "autoHelp": "Ishga tushganda va kuniga bir marta Tez Connect tezconnect.uz saytidan yangi versiya chiqqanini soʻraydi. Faqat dastur versiyasi va platforma yuboriladi. Oʻchirilgan boʻlsa, faqat «Tekshirish» tugmasi bosilganda tekshiriladi.",
+    "install": "Yangilash",
+    "installVersion": "{{version}} versiyasiga yangilash",
+    "downloading": "Yuklanmoqda: {{percent}} %",
+    "installing": "Oʻrnatilmoqda…",
+    "installFailed": "Yangilanish oʻrnatilmadi. Yangi versiyani saytdan yuklab olib, ustidan oʻrnating.",
+    "autoInstall": "Yangilanishlarni avtomatik oʻrnatish",
+    "autoInstallHelp": "Tez Connect oynasi yopiq va seans yoʻq paytda yangi versiya oʻzi oʻrnatiladi. Dastur qayta ishga tushadi, ID va sozlamalar saqlanadi. Faqat bizning imzomiz bor yangilanishlar oʻrnatiladi."
   }
 }

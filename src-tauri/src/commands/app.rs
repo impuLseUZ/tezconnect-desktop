@@ -25,6 +25,8 @@ pub struct AppInfo {
     pub default_log_dir: String,
     /// Installed from the Microsoft Store: the Store delivers updates.
     pub packaged: bool,
+    /// This copy can install updates itself (installed on Windows by our installer).
+    pub self_update: bool,
 }
 
 #[tauri::command]
@@ -47,6 +49,7 @@ pub fn get_app_info(app: AppHandle, state: State<'_, AppState>) -> AppResult<App
             .to_string(),
         default_log_dir: state.paths.default_log_dir.display().to_string(),
         packaged: crate::app::package::is_packaged(),
+        self_update: crate::update::install::replaceable(),
     })
 }
 

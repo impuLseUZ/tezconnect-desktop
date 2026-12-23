@@ -158,9 +158,46 @@ pub fn scan_code(code: &str) -> Option<ScanCode> {
     }
 }
 
+/// Every name [`scan_code`] knows.
+const NAMES: &[&str] = &[
+    "Escape", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8",
+    "Digit9", "Digit0", "Minus", "Equal", "Backspace", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR",
+    "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight", "Enter",
+    "ControlLeft", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL",
+    "Semicolon", "Quote", "Backquote", "ShiftLeft", "Backslash", "KeyZ", "KeyX", "KeyC", "KeyV",
+    "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash", "ShiftRight", "NumpadMultiply",
+    "AltLeft", "Space", "CapsLock", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10",
+    "ScrollLock", "Numpad7", "Numpad8", "Numpad9", "NumpadSubtract", "Numpad4", "Numpad5",
+    "Numpad6", "NumpadAdd", "Numpad1", "Numpad2", "Numpad3", "Numpad0", "NumpadDecimal",
+    "IntlBackslash", "F11", "F12", "NumpadEqual", "F13", "F14", "F15", "F16", "F17", "F18",
+    "F19", "F20", "F21", "F22", "F23", "KanaMode", "IntlRo", "F24", "Convert", "NonConvert",
+    "IntlYen", "NumpadComma", "MediaTrackPrevious", "MediaTrackNext", "NumpadEnter",
+    "ControlRight", "AudioVolumeMute", "MediaPlayPause", "MediaStop", "AudioVolumeDown",
+    "AudioVolumeUp", "NumpadDivide", "PrintScreen", "AltRight", "NumLock", "Home", "ArrowUp",
+    "PageUp", "ArrowLeft", "ArrowRight", "End", "ArrowDown", "PageDown", "Insert", "Delete",
+    "MetaLeft", "MetaRight", "ContextMenu",
+];
+
+/// The `KeyboardEvent.code` of a scan code: [`scan_code`] the other way round.
+pub fn code_name(key: ScanCode) -> Option<&'static str> {
+    NAMES.iter().copied().find(|name| scan_code(name) == Some(key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_and_codes_match_both_ways() {
+        for name in NAMES {
+            let key = scan_code(name).unwrap_or_else(|| panic!("{name} has no scan code"));
+            assert_eq!(code_name(key), Some(*name));
+        }
+        // Each line of the table above has its name in the list.
+        let table = include_str!("keymap.rs").split("#[cfg(test)]").next().unwrap();
+        let lines = table.lines().filter(|l| l.contains("\" => key(") || l.contains("\" => ext("));
+        assert_eq!(lines.count(), NAMES.len());
+    }
 
     #[test]
     fn letters_digits_and_modifiers() {

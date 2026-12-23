@@ -61,12 +61,16 @@ export interface Settings {
   allowControl: boolean;
   /** Viewer on a Mac: Cmd acts as Ctrl on the remote computer. */
   macCmdAsCtrl: boolean;
+  /** Viewer on Windows: Win, Alt+Tab and the like go to the remote computer. */
+  sendSystemKeys: boolean;
   /** While control is allowed, copied text is shared with the other computer (both ways). */
   shareClipboard: boolean;
   /** While control is allowed, files can be sent both ways (received ones go to Downloads). */
   shareFiles: boolean;
   /** Ask tezconnect.uz for a newer version on its own (at start, then once a day). */
   checkUpdates: boolean;
+  /** Install updates without asking while the window is closed and no session runs. */
+  installUpdates: boolean;
 }
 
 export type ServerState = "connecting" | "online" | "retrying" | "stopped";
@@ -128,6 +132,8 @@ export interface AppInfo {
   defaultLogDir: string;
   /** Installed from the Microsoft Store: the Store delivers updates. */
   packaged: boolean;
+  /** This copy can install updates itself (installed on Windows). */
+  selfUpdate: boolean;
 }
 
 /** The end of the current log file (`read_log`). */
@@ -351,4 +357,13 @@ export interface UpdateStatus {
   required: boolean;
   /** When the manifest was last read; null while the website has none. */
   checkedAtMs: number | null;
+  /** This copy can install the newer version itself (installed on Windows, signed update). */
+  installable: boolean;
+  install: InstallState;
 }
+
+export type InstallState =
+  | { state: "idle" }
+  | { state: "downloading"; percent: number }
+  | { state: "installing" }
+  | { state: "failed"; message: string };

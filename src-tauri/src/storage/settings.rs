@@ -72,6 +72,9 @@ pub struct Settings {
     pub allow_control: bool,
     /// Viewer on a Mac: Cmd acts as Ctrl on the remote computer (Cmd+C → Ctrl+C).
     pub mac_cmd_as_ctrl: bool,
+    /// Viewer on Windows: the Windows key, Alt+Tab and other system shortcuts go to the
+    /// remote computer while its picture has the focus.
+    pub send_system_keys: bool,
     /// While control is allowed in a session, text copied on one computer can be pasted
     /// on the other (both ways). Off: this computer neither sends nor takes it.
     pub share_clipboard: bool,
@@ -81,6 +84,9 @@ pub struct Settings {
     /// Ask tezconnect.uz for a newer version on its own (at start, then once a day).
     /// When off, the program asks only when the person presses "Check".
     pub check_updates: bool,
+    /// Install a newer version without asking while the window is closed and no session
+    /// runs (only with `check_updates`, and only the copy installed on Windows).
+    pub install_updates: bool,
 }
 
 impl Default for Settings {
@@ -100,9 +106,11 @@ impl Default for Settings {
             allow_incoming: true,
             allow_control: true,
             mac_cmd_as_ctrl: true,
+            send_system_keys: true,
             share_clipboard: true,
             share_files: true,
             check_updates: true,
+            install_updates: true,
         }
     }
 }
@@ -252,6 +260,8 @@ mod tests {
         assert!(s.close_to_tray);
         assert!(s.allow_incoming);
         assert!(s.check_updates);
+        assert!(s.install_updates);
+        assert!(s.send_system_keys);
     }
 
     #[test]

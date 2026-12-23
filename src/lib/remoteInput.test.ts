@@ -135,6 +135,20 @@ describe("clipboard text from the host", () => {
   });
 });
 
+describe("shortcuts from the menu", () => {
+  it("presses in order and lets go in reverse", async () => {
+    const { shortcutMessages, shortcutsFor } = await import("@/lib/remoteInput");
+    expect(shortcutMessages({ label: "Alt+Tab", codes: ["AltLeft", "Tab"] })).toEqual([
+      { t: "key", code: "AltLeft", down: true },
+      { t: "key", code: "Tab", down: true },
+      { t: "key", code: "Tab", down: false },
+      { t: "key", code: "AltLeft", down: false },
+    ]);
+    expect(shortcutsFor(false).map((s) => s.label)).toContain("Win");
+    expect(shortcutsFor(true).every((s) => s.codes[0] === "MetaLeft")).toBe(true);
+  });
+});
+
 describe("Cmd as Ctrl", () => {
   it("turns the Mac's Cmd keys into Ctrl only when asked", async () => {
     const { remoteCode } = await import("@/lib/remoteInput");
