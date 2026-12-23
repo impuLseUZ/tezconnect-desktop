@@ -354,6 +354,7 @@ async fn run_session(mut requests: mpsc::Receiver<Request>, duration: Duration) 
                         match media::start(
                             PipelineConfig {
                                 monitor_id: None,
+                                elevated: Default::default(),
                                 fps: 30,
                                 quality: VideoQuality::Auto,
                             },

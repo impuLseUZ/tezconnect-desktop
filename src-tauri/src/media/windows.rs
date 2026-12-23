@@ -10,12 +10,13 @@ use super::stats::{ProcessMonitor, StatsWindow};
 use super::{EndReason, MediaSink, Next, PipelineConfig, PipelineControl, StreamInfo, follow_monitor};
 use crate::capture::windows::d3d::GpuDevice;
 use crate::capture::windows::monitors;
-use crate::capture::windows::wgc::{CaptureEnd, LatestFrame, WgcCapture};
+use crate::capture::windows::wgc::{CaptureEnd, LatestFrame, WgcCapture, create_target};
 use crate::capture::MonitorInfo;
 use crate::encoder::windows::mf::MfH264Encoder;
 use crate::encoder::windows::nv12::Nv12Converter;
 use crate::encoder::{EncodedFrame, EncoderConfig, fit_even, h264, target_bitrate};
 use crate::error::{AppError, AppResult, Context};
+use crate::service::Picture;
 
 /// Largest frame for hardware encoders (H.264 level 5.1 limit).
 const MAX_HW: (u32, u32) = (4096, 2304);
@@ -27,6 +28,12 @@ const NV12_RING: usize = 4;
 /// viewer that joins or recovers still gets a picture.
 const IDLE_REFRESH: Duration = Duration::from_secs(1);
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(5);
+/// The service's helper starts together with the picture.
+const HELPER_START_TIMEOUT: Duration = Duration::from_secs(4);
+/// The helper looks at the desktop ten times a second.
+const HELPER_NOTICE_TIMEOUT: Duration = Duration::from_millis(400);
+/// How long the capture may take to work again once the user's desktop is back.
+const CAPTURE_RETURN_TIMEOUT: Duration = Duration::from_secs(5);
 const ENCODER_READY_TIMEOUT: Duration = Duration::from_millis(250);
 /// Diagnostic switch: `NEXDESK_FORCE_SOFTWARE_ENCODER=1` skips hardware encoders.
 pub const FORCE_SOFTWARE_ENV: &str = "NEXDESK_FORCE_SOFTWARE_ENCODER";
@@ -99,6 +106,109 @@ struct Run<'a> {
     epoch: Instant,
 }
 
+/// Where the picture of a monitor comes from: the capture of the user's desktop, or the
+/// service's helper while a UAC prompt, the lock screen or a screen saver covers it.
+struct Source<'a> {
+    run: &'a Run<'a>,
+    monitor: &'a MonitorInfo,
+    /// `None` while the capture cannot run, which happens on a covered desktop only.
+    capture: Option<WgcCapture>,
+    last_seq: u64,
+    /// Pictures of captures that ended and from the helper.
+    counted: u64,
+    /// The last picture from the helper, while the desktop is covered.
+    covered: Option<u64>,
+    /// Since when the capture fails to start again.
+    failing: Option<Instant>,
+}
+
+impl<'a> Source<'a> {
+    fn start(run: &'a Run<'a>, monitor: &'a MonitorInfo) -> AppResult<Self> {
+        let capture = match Self::capture(run, monitor) {
+            Ok(capture) => Some(capture),
+            Err(e) if run.config.elevated.wait_secure(HELPER_START_TIMEOUT) => {
+                tracing::info!("no capture on a locked computer: {e}");
+                None
+            }
+            Err(e) => return Err(e),
+        };
+        Ok(Self { run, monitor, capture, last_seq: 0, counted: 0, covered: None, failing: None })
+    }
+
+    fn capture(run: &Run<'_>, monitor: &MonitorInfo) -> AppResult<WgcCapture> {
+        WgcCapture::start(run.gpu, monitors::find_handle(&monitor.id)?, run.config.fps)
+    }
+
+    fn published(&self) -> u64 {
+        self.counted + self.capture.as_ref().map_or(0, |c| c.slot.published())
+    }
+
+    fn end_capture(&mut self) {
+        self.counted = self.published();
+        self.capture = None;
+        self.last_seq = 0;
+    }
+
+    /// Waits up to `timeout` for a new picture.
+    fn next(&mut self, timeout: Duration) -> Result<Option<LatestFrame>, CaptureEnd> {
+        let elevated = &self.run.config.elevated;
+        if elevated.secure() {
+            let after = self.covered.unwrap_or(0);
+            self.covered = Some(after);
+            let Some(picture) = elevated.picture(after, timeout) else { return Ok(None) };
+            self.covered = Some(picture.seq);
+            self.counted += 1;
+            return upload(self.run.gpu, &picture).map(Some).map_err(|e| CaptureEnd::Failed(e.to_string()));
+        }
+        if self.covered.take().is_some() {
+            // The user's desktop may not change by itself: take its last picture again.
+            self.last_seq = 0;
+        }
+        let Some(capture) = &self.capture else {
+            let since = *self.failing.get_or_insert_with(Instant::now);
+            match Self::capture(self.run, self.monitor) {
+                Ok(capture) => {
+                    self.capture = Some(capture);
+                    self.failing = None;
+                }
+                Err(e) if since.elapsed() > CAPTURE_RETURN_TIMEOUT => return Err(CaptureEnd::Failed(e.to_string())),
+                Err(_) => std::thread::sleep(Duration::from_millis(100)),
+            }
+            return Ok(None);
+        };
+        match capture.slot.wait_newer(self.last_seq, timeout) {
+            Ok(Some(frame)) => {
+                self.last_seq = frame.seq;
+                Ok(Some(frame))
+            }
+            Ok(None) => Ok(None),
+            // The capture may end a moment before the helper tells why.
+            Err(end) if elevated.wait_secure(HELPER_NOTICE_TIMEOUT) => {
+                tracing::info!(?end, "the capture ended on a covered desktop");
+                self.end_capture();
+                Ok(None)
+            }
+            Err(end) => Err(end),
+        }
+    }
+}
+
+/// Puts a picture from the helper where the encoder takes it from.
+fn upload(gpu: &GpuDevice, picture: &Picture) -> AppResult<LatestFrame> {
+    let texture = create_target(gpu, picture.width, picture.height)?;
+    // SAFETY: the picture has width × height pixels of 4 bytes (checked on receipt).
+    unsafe {
+        gpu.context.UpdateSubresource(&texture, 0, None, picture.bgra.as_ptr().cast(), picture.width * 4, 0);
+    }
+    Ok(LatestFrame {
+        texture,
+        width: picture.width,
+        height: picture.height,
+        seq: picture.seq,
+        captured_at: Instant::now(),
+    })
+}
+
 /// Captures and encodes one monitor until it is told to stop or switch.
 fn share(
     run: &Run<'_>,
@@ -113,14 +223,13 @@ fn share(
         gpu,
         epoch,
     } = *run;
-    let handle = monitors::find_handle(&monitor.id)?;
-    let capture = WgcCapture::start(gpu, handle, config.fps)?;
+    config.elevated.show(&monitor.id);
+    let mut source = Source::start(run, monitor)?;
 
     let mut chain: Option<EncodeChain> = None;
     let mut last_frame: Option<LatestFrame> = None;
-    let mut last_seq = 0u64;
     let mut last_submit = Instant::now();
-    let mut window = StatsWindow::new(capture.slot.published());
+    let mut window = StatsWindow::new(source.published());
     let started = Instant::now();
 
     loop {
@@ -147,11 +256,10 @@ fn share(
         if !ready {
             std::thread::sleep(Duration::from_millis(1));
         } else {
-            match capture.slot.wait_newer(last_seq, Duration::from_millis(4)) {
+            match source.next(Duration::from_millis(4)) {
                 Err(CaptureEnd::MonitorDisconnected) => return Ok(Next::End(EndReason::MonitorDisconnected)),
                 Err(CaptureEnd::Failed(e)) => return Err(AppError::Platform(e)),
                 Ok(Some(frame)) => {
-                    last_seq = frame.seq;
                     let force_key = control.keyframe.swap(false, Ordering::Relaxed);
                     submit(
                         &mut chain,
@@ -206,12 +314,12 @@ fn share(
                 .as_ref()
                 .map(|c| c.encoder.config.bitrate_bps)
                 .unwrap_or(0);
-            let mut snapshot = window.snapshot(capture.slot.published(), size, target);
+            let mut snapshot = window.snapshot(source.published(), size, target);
             let (cpu, memory) = process.sample();
             snapshot.cpu_percent = cpu;
             snapshot.memory_mb = memory;
             sink.on_stats(&snapshot);
-            window = StatsWindow::new(capture.slot.published());
+            window = StatsWindow::new(source.published());
         }
     }
 }

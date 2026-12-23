@@ -55,6 +55,7 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `security::verification` | Six-digit verification code from the host's and the viewer's DTLS fingerprints (SHA-256 via CNG); both sides compute it from the same offer and answer. |
 | `security::password`, `security::access` | Access password: SCRAM-like proof with Argon2id bound to both DTLS fingerprints; what is kept, and the limits on wrong passwords. `session::gate` holds a request open until the password or the person here decides; `app::indicator` is the bar on top of the screen meanwhile. See [SECURITY.md](SECURITY.md). |
 | `security::rate_limit` | LAN connection requests: 5 a minute per address, 30 in total. |
+| `service` | Optional Windows service. `manage`: install, remove, state; `run`: the pipe and who may use it; `helper`: SYSTEM process in the user's session, one per remote session, that applies input and copies desktops other than the user's; `link` (`Elevated`): the session's end of the pipe. The same exe, copied to Program Files as `tezconnect-service.exe`. See [SECURITY.md](SECURITY.md). |
 | `session::summary` | Host: one "sharing: last minute" log line (FPS, bitrate, CPU, memory, RTT, loss). |
 | `session::control` | Host: applies input only while control is allowed and the session is active; starts the injector on first use. |
 | `device::remote_id` | `RemoteId` newtype: 9 digits, first digit non-zero, CSPRNG generation, parsing of grouped input, serialized as a digit string. |
@@ -190,7 +191,8 @@ Known limitations of capture on Windows:
 - WGC delivers a frame only when the screen content changes, so "captured FPS" is low on a still screen.
   The pipeline re-sends the last frame every second so viewers always have a picture.
 - Windows 10 draws a yellow border around a captured display; Windows 11 hides it.
-- The UAC secure desktop and the lock screen are not captured (needs a Windows service — ROADMAP).
+- The UAC secure desktop and the lock screen are captured only where the optional service is on: its helper copies them
+  with GDI, up to ten pictures a second, and the pipeline takes those instead of WGC frames while such a desktop is in front.
 - The mouse cursor is drawn into the picture by WGC.
 - The software encoder does not write colour information (VUI); hardware encoders signal BT.709.
 

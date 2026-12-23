@@ -286,7 +286,7 @@ fn on_frame(
     Ok(())
 }
 
-fn create_target(gpu: &GpuDevice, width: u32, height: u32) -> AppResult<ID3D11Texture2D> {
+pub fn create_target(gpu: &GpuDevice, width: u32, height: u32) -> AppResult<ID3D11Texture2D> {
     let desc = D3D11_TEXTURE2D_DESC {
         Width: width,
         Height: height,

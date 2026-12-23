@@ -96,6 +96,7 @@ pub async fn start_preview(
         monitor_id,
         fps: settings.max_fps,
         quality: settings.video_quality,
+        elevated: Default::default(),
     };
     tracing::info!(?config, "starting local preview");
     let handle = media::start(config, PreviewSink { frames, events })?;

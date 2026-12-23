@@ -7,6 +7,7 @@
 use std::time::{Duration, Instant};
 
 use crate::input::{self, Injector, InputState, Note, ViewerMessage};
+use crate::service::Elevated;
 
 /// What the session should do after a message from the viewer.
 pub(super) struct Reply {
@@ -46,6 +47,8 @@ pub(super) struct Control {
     pub allowed: bool,
     pub state: InputState,
     injector: Option<Injector>,
+    /// The Windows service's part in this session, once the picture starts.
+    pub elevated: Elevated,
     /// Counts for the end-of-session log line.
     applied: u64,
     refused: u64,
@@ -60,6 +63,7 @@ impl Control {
             allowed,
             state: InputState::default(),
             injector: None,
+            elevated: Elevated::default(),
             applied: 0,
             refused: 0,
             unknown_key_logged: false,
@@ -157,7 +161,7 @@ impl Control {
 
     fn inject(&mut self, actions: Vec<input::RawInput>) {
         if self.injector.is_none() {
-            match Injector::start() {
+            match Injector::start(self.elevated.clone()) {
                 Ok(injector) => {
                     tracing::info!("remote control: input from the viewer is being applied");
                     self.injector = Some(injector);

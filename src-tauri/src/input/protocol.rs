@@ -43,7 +43,7 @@ pub const WHEEL_NOTCH: i32 = 120;
 const MAX_WHEEL_NOTCHES: i32 = 20;
 
 /// A mouse button, named as the viewer's `MouseEvent.button` order suggests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Button {
     Left,

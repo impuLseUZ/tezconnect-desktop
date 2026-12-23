@@ -4,8 +4,10 @@
 //! layout decides the character: Russian on the host types Russian whatever layout
 //! the viewer uses. Codes are scan code set 1; `extended` keys carry the E0 prefix.
 
+use serde::{Deserialize, Serialize};
+
 /// A key as Windows `SendInput` takes it with `KEYEVENTF_SCANCODE`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScanCode {
     pub code: u16,
     pub extended: bool,

@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { isMacViewer } from "@/lib/remoteInput";
 import { PasswordAccess } from "@/components/common/PasswordAccess";
+import { ServiceAccess } from "@/components/common/ServiceAccess";
 import { UpdateSettingsStatus } from "@/components/common/UpdateNotice";
 import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -364,6 +365,7 @@ export function SettingsPage() {
               }
             />
             <PasswordAccess on={passwordOn} onChange={setPasswordOn} />
+            <ServiceAccess />
             <Row
               label={t("settings.security.allowControl")}
               help={t("settings.security.allowControlHelp")}

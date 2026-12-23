@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::GetLastError;
+use windows::Win32::Foundation::{GetLastError, WIN32_ERROR};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSE_EVENT_FLAGS,
@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::mapping::{Rect, to_absolute};
 use super::protocol::Button;
 use super::state::RawInput;
+use crate::service::Elevated;
 
 /// "Blocked by Windows" is logged at most this often.
 const BLOCKED_LOG_EVERY: Duration = Duration::from_secs(10);
@@ -35,22 +36,26 @@ pub struct Injector {
     tx: mpsc::Sender<Vec<RawInput>>,
     /// Set when Windows refused input since the last [`Injector::take_refused`].
     refused: Arc<AtomicBool>,
+    elevated: Elevated,
 }
 
 impl Injector {
-    pub fn start() -> std::io::Result<Self> {
+    /// `elevated`: applies the input instead of this program where the service runs, also
+    /// in administrator windows and on the lock screen.
+    pub fn start(elevated: Elevated) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel::<Vec<RawInput>>();
         let refused = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&refused);
+        let helper = elevated.clone();
         std::thread::Builder::new()
             .name("input-injector".into())
-            .spawn(move || run(rx, &flag))?;
-        Ok(Self { tx, refused })
+            .spawn(move || run(rx, &flag, &helper))?;
+        Ok(Self { tx, refused, elevated })
     }
 
     /// Whether Windows refused some input since the last call.
     pub fn take_refused(&self) -> bool {
-        self.refused.swap(false, Ordering::Relaxed)
+        self.refused.swap(false, Ordering::Relaxed) | self.elevated.take_refused()
     }
 
     pub fn inject(&self, actions: Vec<RawInput>) {
@@ -60,14 +65,26 @@ impl Injector {
     }
 }
 
-fn run(rx: mpsc::Receiver<Vec<RawInput>>, refused: &AtomicBool) {
+/// Applies actions on the desktop this thread is attached to. On failure: how many
+/// Windows took, and why it stopped.
+pub fn send_input(actions: &[RawInput]) -> Result<(), (u32, WIN32_ERROR)> {
+    let screen = virtual_screen();
+    let inputs: Vec<INPUT> = actions.iter().map(|a| to_input(*a, &screen)).collect();
+    // SAFETY: valid, fully initialized structures of the stated size.
+    let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    if (sent as usize) < inputs.len() {
+        return Err((sent, unsafe { GetLastError() }));
+    }
+    Ok(())
+}
+
+fn run(rx: mpsc::Receiver<Vec<RawInput>>, refused: &AtomicBool, elevated: &Elevated) {
     let mut last_blocked_log: Option<Instant> = None;
     while let Ok(actions) = rx.recv() {
-        let screen = virtual_screen();
-        let inputs: Vec<INPUT> = actions.iter().map(|a| to_input(*a, &screen)).collect();
-        let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
-        if (sent as usize) < inputs.len() {
-            let error = unsafe { GetLastError() };
+        if elevated.send_input(&actions) {
+            continue;
+        }
+        if let Err((sent, error)) = send_input(&actions) {
             refused.store(true, Ordering::Relaxed);
             if last_blocked_log.is_none_or(|t| t.elapsed() >= BLOCKED_LOG_EVERY) {
                 last_blocked_log = Some(Instant::now());
@@ -76,7 +93,7 @@ fn run(rx: mpsc::Receiver<Vec<RawInput>>, refused: &AtomicBool) {
                 // session.
                 tracing::warn!(
                     sent,
-                    of = inputs.len(),
+                    of = actions.len(),
                     error = error.0,
                     "Windows did not accept the remote input: a window running as administrator, \
                      a UAC prompt, the lock screen, or a minimized or disconnected Remote Desktop \

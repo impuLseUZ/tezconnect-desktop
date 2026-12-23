@@ -6,6 +6,8 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
+
 use super::keymap::{ScanCode, scan_code};
 use super::mapping::{Rect, to_desktop};
 use super::protocol::{Button, ViewerMessage};
@@ -16,7 +18,7 @@ const RATE_LIMIT: u32 = 600;
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 
 /// One action for the injector.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RawInput {
     /// Move the pointer to this desktop pixel.
     MoveTo { x: i32, y: i32 },

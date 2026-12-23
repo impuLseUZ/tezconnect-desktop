@@ -265,6 +265,16 @@
       "differs": "Parollar bir xil emas.",
       "saved": "Parol bilan kirish yoqildi",
       "turnedOff": "Parol bilan kirish oʻchirildi"
+    },
+    "service": {
+      "title": "Administrator oynalari va qulflash ekrani",
+      "helpOff": "Hozir ulangan odam UAC soʻrovlari va qulflash ekranini koʻrmaydi, administrator oynalarini boshqara olmaydi. Windows xizmati bu cheklovni olib tashlaydi. Windows bir marta administrator huquqini soʻraydi.",
+      "helpOn": "Ulangan odam UAC soʻrovlari va qulflash ekranini koʻradi, administrator oynalarini boshqaradi. Xizmat faqat seans vaqtida ishlaydi. U yoqilganda hisobingizdagi boshqa dastur shu oynalarni u orqali boshqarishga urinishi mumkin.",
+      "helpRepair": "Xizmat oʻrnatilgan, lekin ishlamayapti yoki Tez Connectning boshqa nusxasi uchun sozlangan. Uni qayta yoqing: Windows administrator huquqini soʻraydi.",
+      "repair": "Qayta yoqish",
+      "turnOff": "Oʻchirish",
+      "turnedOn": "Xizmat yoqildi",
+      "turnedOff": "Xizmat oʻchirildi va olib tashlandi"
     }
   },
   "errors": {
@@ -298,7 +308,9 @@
       "newIdNeedsServer": "Yangi IDni Tez Connect serveri beradi. Unga ulanishni kuting va qayta urining.",
       "startupDisabledByUser": "Tez Connectning avtomatik ishga tushishi Vazifalar dispetcherida oʻchirilgan. Uni oʻsha yerda yoqing: Vazifalar dispetcheri → Avtoyuklash ilovalari.",
       "startupByPolicy": "Avtomatik ishga tushirish tashkilot siyosati bilan taqiqlangan.",
-      "passwordLength": "Parol 8 tadan 128 tagacha belgidan iborat boʻlishi kerak."
+      "passwordLength": "Parol 8 tadan 128 tagacha belgidan iborat boʻlishi kerak.",
+      "serviceDeclined": "Xizmat oʻzgarmadi: administrator huquqi berilmadi",
+      "serviceFailed": "Xizmatni oʻzgartirib boʻlmadi. Kompyuterni qayta ishga tushirib, yana urinib koʻring."
     }
   },
   "preview": {
@@ -409,7 +421,7 @@
       "controlGranted": "Kompyuter egasi boshqarishga ruxsat berdi",
       "controlRevoked": "Kompyuter egasi boshqarishni taqiqladi",
       "exitFullscreen": "Toʻliq ekrandan chiqish",
-      "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan.",
+      "inputRefused": "Masofadagi kompyuter kiritishni qabul qilmayapti. Unda ekran qulflangan, UAC soʻrovi yoki administrator oynasi ochiq, yoki masofaviy ish stoli (RDP) seansi kichraytirilgan yoki uzilgan. Dastlabki uchtasida oʻsha kompyuterdagi “Administrator oynalari va qulflash ekrani” sozlamasi yordam beradi.",
       "inputRefusedMac": "Mac kiritishni qabul qilmayapti: u yerda Tez Connectga «Tizim sozlamalari → Maxfiylik va xavfsizlik → Universal kirish»da ruxsat berilmagan. Mac oldidagi odam buni Tez Connect bosh sahifasida yoqishi mumkin.",
       "clipboardTooLarge": "Nusxalangan matn juda uzun: boshqa kompyuterga 64 KB gacha matn uzatiladi."
     },
