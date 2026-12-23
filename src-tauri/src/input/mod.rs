@@ -25,7 +25,7 @@ mod macos;
 pub use macos::Injector;
 
 pub use mapping::Rect;
-pub use protocol::{APP_VERSION, HostMessage, ViewerMessage};
+pub use protocol::{APP_VERSION, HostMessage, SharedMonitor, ViewerMessage};
 pub use state::{InputState, Note, RawInput};
 
 /// Other platforms have no injector yet: input is accepted and dropped.

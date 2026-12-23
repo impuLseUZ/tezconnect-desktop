@@ -250,6 +250,13 @@ export interface IceServer {
   credential?: string;
 }
 
+/** One of the shared computer's monitors (src-tauri/src/input/protocol.rs). */
+export interface SharedMonitor {
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
 export interface SessionSnapshot {
   id: string;
   role: SessionRole;
@@ -279,6 +286,10 @@ export interface SessionSnapshot {
   peerAppVersion: string | null;
   /** Host: files can go both ways while control is allowed (setting on, the viewer takes files). */
   filesAvailable: boolean;
+  /** Host: the monitors here, while the screen is shared. */
+  monitors: SharedMonitor[];
+  /** Host: which of `monitors` is shown. */
+  monitor: number | null;
   end: SessionEnd | null;
 }
 

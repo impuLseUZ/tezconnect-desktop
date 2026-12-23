@@ -315,6 +315,11 @@
     "mirrorNote": "The preview shows this window inside itself — a repeating picture is expected when you capture the screen Tez Connect is on."
   },
   "session": {
+    "monitor": {
+      "choose": "Monitor to show",
+      "item": "Monitor {{number}}, {{size}}",
+      "primary": "Monitor {{number}}, {{size}}, primary"
+    },
     "request": {
       "eyebrow": "Incoming request",
       "title": "{{name}} wants to view your screen",

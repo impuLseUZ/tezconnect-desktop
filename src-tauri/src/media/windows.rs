@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 use super::stats::{ProcessMonitor, StatsWindow};
-use super::{EndReason, MediaSink, PipelineConfig, PipelineControl, StreamInfo};
+use super::{EndReason, MediaSink, Next, PipelineConfig, PipelineControl, StreamInfo, follow_monitor};
 use crate::capture::windows::d3d::GpuDevice;
 use crate::capture::windows::monitors;
 use crate::capture::windows::wgc::{CaptureEnd, LatestFrame, WgcCapture};
-use crate::capture::{MonitorInfo, choose_monitor};
+use crate::capture::MonitorInfo;
 use crate::encoder::windows::mf::MfH264Encoder;
 use crate::encoder::windows::nv12::Nv12Converter;
 use crate::encoder::{EncodedFrame, EncoderConfig, fit_even, h264, target_bitrate};
@@ -78,26 +78,57 @@ fn run_inner(
     sink: &mut impl MediaSink,
     control: &PipelineControl,
 ) -> AppResult<EndReason> {
-    let monitor_list = monitors::enumerate()?;
-    let monitor = choose_monitor(&monitor_list, config.monitor_id.as_deref())
-        .cloned()
-        .ok_or_else(|| AppError::Platform("No display found to capture".into()))?;
+    let run = Run {
+        config,
+        control,
+        gpu: &GpuDevice::new()?,
+        epoch: Instant::now(),
+    };
+    let mut process = ProcessMonitor::new();
+    follow_monitor(config.monitor_id.clone(), monitors::enumerate, |monitor, delivered| {
+        share(&run, monitor, sink, &mut process, delivered)
+    })
+}
+
+/// What stays the same when another monitor is shared.
+struct Run<'a> {
+    config: &'a PipelineConfig,
+    control: &'a PipelineControl,
+    gpu: &'a GpuDevice,
+    /// Frame times count from here, so they keep growing across monitors.
+    epoch: Instant,
+}
+
+/// Captures and encodes one monitor until it is told to stop or switch.
+fn share(
+    run: &Run<'_>,
+    monitor: &MonitorInfo,
+    sink: &mut impl MediaSink,
+    process: &mut ProcessMonitor,
+    delivered: &mut bool,
+) -> AppResult<Next> {
+    let Run {
+        config,
+        control,
+        gpu,
+        epoch,
+    } = *run;
     let handle = monitors::find_handle(&monitor.id)?;
-    let gpu = GpuDevice::new()?;
-    let epoch = Instant::now();
-    let capture = WgcCapture::start(&gpu, handle, config.fps)?;
+    let capture = WgcCapture::start(gpu, handle, config.fps)?;
 
     let mut chain: Option<EncodeChain> = None;
     let mut last_frame: Option<LatestFrame> = None;
     let mut last_seq = 0u64;
     let mut last_submit = Instant::now();
-    let mut process = ProcessMonitor::new();
     let mut window = StatsWindow::new(capture.slot.published());
     let started = Instant::now();
 
     loop {
         if control.stop.load(Ordering::Relaxed) {
-            return Ok(EndReason::Stopped);
+            return Ok(Next::End(EndReason::Stopped));
+        }
+        if let Some(id) = control.take_switch(&monitor.id) {
+            return Ok(Next::Switch(id));
         }
 
         if let Some(c) = chain.as_mut() {
@@ -106,9 +137,10 @@ fn run_inner(
                 c.encoder.set_bitrate(bitrate);
             }
             let frames = c.encoder.poll()?;
-            if !deliver(c, frames, sink, &monitor, &gpu, &mut window) {
-                return Ok(EndReason::SinkClosed);
+            if !deliver(c, frames, sink, monitor, gpu, &mut window) {
+                return Ok(Next::End(EndReason::SinkClosed));
             }
+            *delivered |= c.announced;
         }
 
         let ready = chain.as_mut().is_none_or(|c| c.encoder.ready_for_input());
@@ -116,7 +148,7 @@ fn run_inner(
             std::thread::sleep(Duration::from_millis(1));
         } else {
             match capture.slot.wait_newer(last_seq, Duration::from_millis(4)) {
-                Err(CaptureEnd::MonitorDisconnected) => return Ok(EndReason::MonitorDisconnected),
+                Err(CaptureEnd::MonitorDisconnected) => return Ok(Next::End(EndReason::MonitorDisconnected)),
                 Err(CaptureEnd::Failed(e)) => return Err(AppError::Platform(e)),
                 Ok(Some(frame)) => {
                     last_seq = frame.seq;
@@ -127,7 +159,7 @@ fn run_inner(
                         frame.captured_at,
                         force_key,
                         config,
-                        &gpu,
+                        gpu,
                         epoch,
                     )?;
                     last_submit = Instant::now();
@@ -145,7 +177,7 @@ fn run_inner(
                             Instant::now(),
                             wants_key,
                             config,
-                            &gpu,
+                            gpu,
                             epoch,
                         )?;
                         last_submit = Instant::now();
@@ -158,9 +190,10 @@ fn run_inner(
             }
             if let Some(c) = chain.as_mut() {
                 let frames = c.encoder.poll()?;
-                if !deliver(c, frames, sink, &monitor, &gpu, &mut window) {
-                    return Ok(EndReason::SinkClosed);
+                if !deliver(c, frames, sink, monitor, gpu, &mut window) {
+                    return Ok(Next::End(EndReason::SinkClosed));
                 }
+                *delivered |= c.announced;
             }
         }
 

@@ -234,6 +234,10 @@ pub struct SessionSnapshot {
     /// Host: files can go both ways while control is allowed (this computer's setting
     /// is on and the viewer takes files).
     pub files_available: bool,
+    /// Host: the monitors here, while the screen is shared.
+    pub monitors: Vec<crate::input::SharedMonitor>,
+    /// Host: which of `monitors` is shown.
+    pub monitor: Option<usize>,
     pub end: Option<SessionEnd>,
 }
 
@@ -338,6 +342,8 @@ pub enum SessionCommand {
     Respond { accept: bool, allow_control: bool },
     /// Host: allow or withdraw mouse and keyboard control during the session.
     SetControl(bool),
+    /// Host: share another monitor (its place in the snapshot's `monitors`).
+    SetMonitor(usize),
     /// Host: files the person here picked to send to the viewer.
     SendFiles(Vec<std::path::PathBuf>),
     /// Host: stop sending or receiving a file (its `Transfer::key`).
@@ -467,6 +473,8 @@ impl SessionManager {
             approval_in_window: false,
             peer_app_version: None,
             files_available: false,
+            monitors: Vec::new(),
+            monitor: None,
             end: None,
         };
         inner.active = Some(Active {

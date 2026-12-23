@@ -105,6 +105,22 @@ describe("host hello", () => {
   });
 });
 
+describe("the host's monitors", () => {
+  it("reads the list and refuses odd ones", () => {
+    const list = [
+      { width: 1920, height: 1080, primary: true },
+      { width: 2560, height: 1440, primary: false },
+    ];
+    expect(parseHostMessage(JSON.stringify({ t: "monitors", list, current: 1 }))).toEqual({ t: "monitors", list, current: 1 });
+    expect(parseHostMessage(JSON.stringify({ t: "monitors", list, current: null }))).toEqual({ t: "monitors", list, current: null });
+    expect(parseHostMessage(JSON.stringify({ t: "monitors", list, current: 2 }))).toEqual({ t: "monitors", list, current: null });
+    expect(parseHostMessage('{"t":"monitors","list":[{"width":0,"height":1,"primary":true}],"current":0}')).toBeNull();
+    expect(parseHostMessage('{"t":"monitors","list":[null],"current":0}')).toBeNull();
+    expect(parseHostMessage('{"t":"monitors","list":"x"}')).toBeNull();
+    expect(parseHostMessage(JSON.stringify({ t: "monitors", list: Array(17).fill(list[0]), current: 0 }))).toBeNull();
+  });
+});
+
 describe("clipboard text from the host", () => {
   it("takes plain text and refuses empty, NUL or too long text", () => {
     const text = "строка\t\"в кавычках\"\n";

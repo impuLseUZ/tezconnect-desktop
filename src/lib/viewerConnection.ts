@@ -9,7 +9,7 @@ import { errorMessage } from "@/services/ipc";
 import { sessionService } from "@/services/session";
 import { useSettingsStore } from "@/stores/settings";
 import type { InputMessage } from "@/lib/remoteInput";
-import type { RemoteCandidate, SessionSnapshot, Transfer, ViewerFailure, WebCandidate } from "@/types";
+import type { RemoteCandidate, SessionSnapshot, SharedMonitor, Transfer, ViewerFailure, WebCandidate } from "@/types";
 
 /** LAN: how long a dropped WebRTC path may take to recover before the session is lost. */
 const RECOVERY_MS = 8000;
@@ -46,6 +46,10 @@ export interface ViewerConnectionState {
   transfers: Transfer[];
   /** The last file from the host that was saved here. */
   lastSaved: Transfer | null;
+  /** The host's monitors (empty until it lists them; older hosts never do). */
+  monitors: SharedMonitor[];
+  /** Which of `monitors` is shown. */
+  monitor: number | null;
 }
 
 const EMPTY: ViewerConnectionState = {
@@ -63,6 +67,8 @@ const EMPTY: ViewerConnectionState = {
   filesAllowed: false,
   transfers: [],
   lastSaved: null,
+  monitors: [],
+  monitor: null,
 };
 
 /** This computer's "file transfer" setting. */
@@ -108,6 +114,11 @@ class ViewerConnection {
   /** Remote control: one input message for the host (dropped if control is not allowed). */
   sendInput = (message: InputMessage) => {
     if (this.state.controlAllowed) this.peer?.sendInput(message);
+  };
+
+  /** Asks the host to show another of its monitors; it answers with the new `monitor`. */
+  showMonitor = (index: number) => {
+    if (index < this.state.monitors.length) this.sendInput({ t: "monitor", index });
   };
 
   /** Files picked or dropped here, for the host (ignored while transfer is off). */
@@ -309,6 +320,9 @@ class ViewerConnection {
           onClipboard: (text) => {
             if (this.state.sessionId !== sessionId || !this.clipboardOn) return;
             void clipboardService.write(text).catch(() => undefined);
+          },
+          onMonitors: (monitors, monitor) => {
+            if (this.state.sessionId === sessionId) this.set({ monitors, monitor });
           },
           onInputRefused: () => {
             if (this.state.sessionId !== sessionId) return;

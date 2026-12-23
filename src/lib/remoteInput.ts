@@ -15,7 +15,8 @@ export type InputMessage =
   | { t: "wheel"; dx: number; dy: number }
   | { t: "key"; code: string; down: boolean }
   | { t: "release" }
-  | { t: "clipboard"; text: string };
+  | { t: "clipboard"; text: string }
+  | { t: "monitor"; index: number };
 
 /** Where the picture is drawn, in client pixels. */
 export interface PictureRect {

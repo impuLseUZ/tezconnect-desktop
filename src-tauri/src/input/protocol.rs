@@ -28,7 +28,11 @@ const MAX_FEATURE_LEN: usize = 32;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What this build supports on the `input` channel, sent in the hello (for the logs
 /// and future decisions; unknown names are ignored).
-pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused", CLIPBOARD_FEATURE];
+pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused", CLIPBOARD_FEATURE, MONITORS_FEATURE];
+/// The viewer can show a choice of the host's monitors (in the hello).
+pub const MONITORS_FEATURE: &str = "monitors";
+/// Monitors listed to the viewer at most.
+pub const MAX_MONITORS: usize = 16;
 /// Added to the host's hello on a Mac, so a viewer on Windows can send its Ctrl as Cmd.
 pub const MAC_HOST_FEATURE: &str = "macHost";
 /// One wheel notch in Windows units (`WHEEL_DELTA`).
@@ -74,6 +78,17 @@ pub enum ViewerMessage {
     Hello { app: String, features: Vec<String> },
     /// Text copied on the viewer's computer, for the clipboard here.
     Clipboard { text: String },
+    /// Show this monitor: its place in the last [`HostMessage::Monitors`] list.
+    Monitor { index: usize },
+}
+
+/// One of the host's monitors, as the viewer and the interface here see it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedMonitor {
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
 }
 
 /// Host → viewer.
@@ -89,6 +104,9 @@ pub enum HostMessage {
     Hello { app: String, features: Vec<String> },
     /// Text copied on this computer, for the viewer's clipboard.
     Clipboard { text: String },
+    /// The monitors here and which one is shown (`current`, `None` until video starts).
+    /// Sent to viewers with the `monitors` feature, again whenever something changes.
+    Monitors { list: Vec<SharedMonitor>, current: Option<usize> },
 }
 
 impl HostMessage {
@@ -184,6 +202,12 @@ fn validate(message: ViewerMessage) -> Result<ViewerMessage, Refused> {
             }
             ViewerMessage::Clipboard { text }
         }
+        ViewerMessage::Monitor { index } => {
+            if index >= MAX_MONITORS {
+                return Err(Refused::BadValue);
+            }
+            ViewerMessage::Monitor { index }
+        }
     })
 }
 
@@ -216,6 +240,18 @@ mod tests {
                 app: "0.2.0".into(),
                 features: vec!["control".into(), "verificationCode".into()]
             })
+        );
+    }
+
+    #[test]
+    fn monitor_choice() {
+        assert_eq!(parse(br#"{"t":"monitor","index":1}"#), Ok(ViewerMessage::Monitor { index: 1 }));
+        assert_eq!(parse(br#"{"t":"monitor","index":16}"#), Err(Refused::BadValue));
+        assert_eq!(parse(br#"{"t":"monitor","index":-1}"#), Err(Refused::Malformed));
+        let list = vec![SharedMonitor { width: 2560, height: 1440, primary: true }];
+        assert_eq!(
+            HostMessage::Monitors { list, current: Some(0) }.to_json(),
+            r#"{"t":"monitors","list":[{"width":2560,"height":1440,"primary":true}],"current":0}"#
         );
     }
 

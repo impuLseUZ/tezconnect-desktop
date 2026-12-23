@@ -16,12 +16,16 @@ pub(super) struct Reply {
     pub hello: Option<PeerHello>,
     /// Text the viewer copied, while control is allowed and the session active.
     pub clipboard: Option<String>,
+    /// The monitor the viewer wants to see, while control is allowed: whoever may move
+    /// windows here may also look at the other monitors.
+    pub monitor: Option<usize>,
 }
 
 /// A message that is not input, for the session to handle.
 enum Other {
     Hello(PeerHello),
     Clipboard(String),
+    Monitor(usize),
 }
 
 /// The viewer's version and features from its hello.
@@ -63,16 +67,20 @@ impl Control {
 
     /// One message from the viewer. `active`: the session is connected and streaming.
     pub fn on_message(&mut self, data: &[u8], active: bool) -> Reply {
-        let (hello, clipboard) = match self.apply_message(data, active) {
-            Some(Other::Hello(hello)) => (Some(hello), None),
-            Some(Other::Clipboard(text)) => (None, Some(text)),
-            None => (None, None),
-        };
-        Reply {
+        let other = self.apply_message(data, active);
+        let mut reply = Reply {
             notify_refused: self.refused_notice_due(),
-            hello,
-            clipboard,
+            hello: None,
+            clipboard: None,
+            monitor: None,
+        };
+        match other {
+            Some(Other::Hello(hello)) => reply.hello = Some(hello),
+            Some(Other::Clipboard(text)) => reply.clipboard = Some(text),
+            Some(Other::Monitor(index)) => reply.monitor = Some(index),
+            None => {}
         }
+        reply
     }
 
     fn refused_notice_due(&mut self) -> bool {
@@ -104,6 +112,9 @@ impl Control {
         }
         if let ViewerMessage::Clipboard { text } = message {
             return Some(Other::Clipboard(text));
+        }
+        if let ViewerMessage::Monitor { index } = message {
+            return Some(Other::Monitor(index));
         }
         let (actions, note) = self.state.apply(message, Instant::now());
         match note {

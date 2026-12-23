@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { MonitorPicker } from "@/components/session/MonitorPicker";
 import { TransfersPanel } from "@/components/session/TransfersPanel";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -255,7 +256,7 @@ function SignalBars({ level }: { level: Quality }) {
 
 function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const { t } = useTranslation();
-  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge, filesAllowed, transfers, lastSaved } =
+  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge, filesAllowed, transfers, lastSaved, monitors, monitor } =
     useViewerConnection();
   const peerMacRef = useRef(peerMac);
   peerMacRef.current = peerMac;
@@ -475,6 +476,17 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
             {t(controlAllowed ? "session.viewer.control" : "session.viewer.viewOnly")}
           </span>
         </Tooltip>
+        {controlAllowed && (
+          <MonitorPicker
+            monitors={monitors}
+            current={monitor}
+            onChange={(index) => {
+              viewerConnection.showMonitor(index);
+              // The keyboard goes back to the remote computer.
+              stageRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
         <Segmented
           tone="stage"
           ariaLabel={t("preview.scale")}

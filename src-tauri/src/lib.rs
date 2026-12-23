@@ -107,6 +107,7 @@ pub fn run() {
             commands::session::connect_to_device,
             commands::session::respond_to_request,
             commands::session::set_remote_control,
+            commands::session::share_monitor,
             commands::session::send_session_answer,
             commands::session::send_session_candidate,
             commands::session::send_session_candidates_done,

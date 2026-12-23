@@ -1,4 +1,4 @@
-import type { ConnectionType, IceServer, WebCandidate } from "@/types";
+import type { ConnectionType, IceServer, SharedMonitor, WebCandidate } from "@/types";
 
 /**
  * Viewer side of the WebRTC connection, running on WebView2's own RTCPeerConnection so
@@ -42,6 +42,8 @@ export interface ViewerPeerHandlers {
   onPeerHello?: (app: string, macHost: boolean, clipboard: boolean, files: boolean) => void;
   /** Text the host copied. */
   onClipboard?: (text: string) => void;
+  /** The host's monitors and which one is shown (hosts without the choice send none). */
+  onMonitors?: (list: SharedMonitor[], current: number | null) => void;
   /** The host's `files` channel opened (binary messages arrive as ArrayBuffer). */
   onFilesChannel?: (channel: RTCDataChannel) => void;
 }
@@ -115,7 +117,8 @@ export type HostMessage =
   | { t: "control"; allowed: boolean }
   | { t: "inputRefused" }
   | { t: "hello"; app: string; macHost: boolean; clipboard: boolean; files: boolean }
-  | { t: "clipboard"; text: string };
+  | { t: "clipboard"; text: string }
+  | { t: "monitors"; list: SharedMonitor[]; current: number | null };
 
 /** Hello feature of a Mac host (src-tauri/src/input/protocol.rs `MAC_HOST_FEATURE`). */
 const MAC_HOST_FEATURE = "macHost";
@@ -128,7 +131,23 @@ export const MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 /** Longest clipboard message (`MAX_CLIPBOARD_MESSAGE_BYTES`). */
 export const MAX_CLIPBOARD_MESSAGE_BYTES = 240 * 1024;
 
+/** Monitors a host lists at most (`MAX_MONITORS`). */
+const MAX_MONITORS = 16;
+
 const utf8 = new TextEncoder();
+
+function parseMonitors(list: unknown, current: unknown): HostMessage | null {
+  if (!Array.isArray(list) || list.length > MAX_MONITORS) return null;
+  const size = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 65_535;
+  const monitors: SharedMonitor[] = [];
+  for (const item of list as unknown[]) {
+    const m = (item ?? {}) as Record<string, unknown>;
+    if (!size(m.width) || !size(m.height) || typeof m.primary !== "boolean") return null;
+    monitors.push({ width: m.width, height: m.height, primary: m.primary });
+  }
+  const shown = typeof current === "number" && Number.isInteger(current) && current >= 0 && current < monitors.length;
+  return { t: "monitors", list: monitors, current: shown ? current : null };
+}
 
 /** Whether text may go into the clipboard: not empty, not too long, no NUL. */
 export function isClipboardText(text: string): boolean {
@@ -142,6 +161,10 @@ export function parseHostMessage(text: string): HostMessage | null {
     if (m.t === "control" && typeof m.allowed === "boolean") return { t: "control", allowed: m.allowed };
     if (m.t === "inputRefused") return { t: "inputRefused" };
     if (m.t === "clipboard" && typeof m.text === "string" && isClipboardText(m.text)) return { t: "clipboard", text: m.text };
+    if (m.t === "monitors") {
+      const { list, current } = m as { list?: unknown; current?: unknown };
+      return parseMonitors(list, current);
+    }
     const { app, features } = m as { app?: unknown; features?: unknown };
     if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) {
       const has = (f: string) => Array.isArray(features) && features.includes(f);
@@ -263,6 +286,7 @@ export class ViewerPeer {
         else if (message?.t === "inputRefused") handlers.onInputRefused?.();
         else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost, message.clipboard, message.files);
         else if (message?.t === "clipboard") handlers.onClipboard?.(message.text);
+        else if (message?.t === "monitors") handlers.onMonitors?.(message.list, message.current);
       });
       channel.addEventListener("close", () => {
         if (this.input === channel) this.input = null;

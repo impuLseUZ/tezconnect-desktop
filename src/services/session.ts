@@ -10,6 +10,8 @@ export const sessionService = {
     call<void>("respond_to_request", { sessionId, accept, allowControl }),
   /** Host: allow or withdraw mouse and keyboard control during the session. */
   setControl: (sessionId: string, allowed: boolean) => call<void>("set_remote_control", { sessionId, allowed }),
+  /** Host: share another monitor (its place in the snapshot's `monitors`). */
+  shareMonitor: (sessionId: string, index: number) => call<void>("share_monitor", { sessionId, index }),
   sendAnswer: (sessionId: string, sdp: string) => call<void>("send_session_answer", { sessionId, sdp }),
   sendCandidate: (sessionId: string, candidate: WebCandidate) =>
     call<void>("send_session_candidate", { sessionId, candidate }),
