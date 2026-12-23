@@ -445,6 +445,10 @@
         "title": "Tez Connect versiyalari mos emas",
         "hint": "Ikkala kompyuterda Tez Connectni bir xil versiyaga yangilang."
       },
+      "peerOutdated": {
+        "title": "U kompyuterda eski versiya",
+        "hint": "Server uni endi qabul qilmaydi. U kompyuterda Tez Connectni yangilashni soʻrang va qayta ulaning."
+      },
       "cancelled": {
         "title": "Soʻrov bekor qilindi",
         "hint": "Ulanish soʻrovi qaytarib olindi."
@@ -540,7 +544,8 @@
       "superseded": "Shu ID bilan Tez Connect boshqa joyda ishga tushirildi, shuning uchun bu yerda ulanish yopildi. Bu yerda ishlash uchun «Qayta ulanish»ni bosing.",
       "deleted": "Bu kompyuter serverdan oʻchirilgan. Uni yangi ID bilan qayta roʻyxatdan oʻtkazish uchun «Qayta ulanish»ni bosing.",
       "storage": "Kirish maʼlumotlarini bu kompyuterda xavfsiz saqlab boʻlmadi. Tafsilotlar jurnalda.",
-      "invalidAddress": "Sozlamalardagi server manzili notoʻgʻri."
+      "invalidAddress": "Sozlamalardagi server manzili notoʻgʻri.",
+      "clientOutdated": "Tez Connectning bu versiyasi server uchun juda eski. Yangisini tezconnect.uz saytidan yuklab oling."
     }
   },
   "logs": {

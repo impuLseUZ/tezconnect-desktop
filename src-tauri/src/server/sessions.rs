@@ -66,6 +66,8 @@ pub enum RequestError {
     /// This device has too many sessions.
     TooManySessions,
     RateLimited,
+    /// The other computer's version is below the server's minimum.
+    PeerOutdated,
     /// No answer from the server, or the signaling connection dropped.
     Network,
     /// Anything else (`code` from the server).
@@ -80,6 +82,7 @@ impl RequestError {
             "incoming_disabled" => RequestError::IncomingDisabled,
             "too_many_sessions" => RequestError::TooManySessions,
             "rate_limited" => RequestError::RateLimited,
+            "peer_outdated" => RequestError::PeerOutdated,
             other => RequestError::Other(other.to_string()),
         }
     }
@@ -91,6 +94,7 @@ impl RequestError {
             RequestError::IncomingDisabled => SessionEnd::IncomingDisabled,
             RequestError::TooManySessions => SessionEnd::TooManySessions,
             RequestError::RateLimited => SessionEnd::RateLimited,
+            RequestError::PeerOutdated => SessionEnd::PeerOutdated,
             RequestError::Network => SessionEnd::Unreachable,
             RequestError::Other(code) => {
                 SessionEnd::error(format!("the server refused the request: {code}"))
@@ -653,6 +657,10 @@ mod tests {
         assert_eq!(
             RequestError::from_code("target_unavailable").session_end(),
             SessionEnd::Offline
+        );
+        assert_eq!(
+            RequestError::from_code("peer_outdated").session_end(),
+            SessionEnd::PeerOutdated
         );
     }
 

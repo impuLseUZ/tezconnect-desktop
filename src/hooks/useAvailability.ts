@@ -15,7 +15,15 @@ export interface Availability {
 }
 
 /** Problems the app does not recover from by itself; the user has to act. */
-const STOPPING: ServerProblem[] = ["blocked", "deleted", "superseded", "enrollmentKey", "storage", "invalidAddress"];
+const STOPPING: ServerProblem[] = [
+  "blocked",
+  "deleted",
+  "superseded",
+  "enrollmentKey",
+  "storage",
+  "invalidAddress",
+  "clientOutdated",
+];
 
 /**
  * Whether other computers can reach this one, combining the network, the Tez Connect

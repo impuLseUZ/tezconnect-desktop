@@ -36,6 +36,8 @@ pub enum AccountError {
     Blocked,
     /// The server only registers devices with a key this build does not have.
     EnrollmentKey,
+    /// This version is below the server's minimum.
+    ClientOutdated,
     /// Any other refusal; the code is for the log.
     Rejected(String),
     /// The encrypted credential file could not be written.
@@ -49,6 +51,7 @@ impl std::fmt::Display for AccountError {
             AccountError::RateLimited(d) => write!(f, "rate limited for {}s", d.as_secs()),
             AccountError::Blocked => write!(f, "device blocked"),
             AccountError::EnrollmentKey => write!(f, "registration needs an enrollment key"),
+            AccountError::ClientOutdated => write!(f, "the server needs a newer version of this program"),
             AccountError::Rejected(code) => write!(f, "rejected: {code}"),
             AccountError::Storage(m) => write!(f, "credential storage: {m}"),
         }
@@ -74,6 +77,7 @@ impl From<ApiError> for AccountError {
             ApiError::Http { code, .. } if code == "invalid_enrollment_key" => {
                 AccountError::EnrollmentKey
             }
+            ApiError::Http { code, .. } if code == "client_outdated" => AccountError::ClientOutdated,
             ApiError::Http { code, .. } => AccountError::Rejected(code),
         }
     }

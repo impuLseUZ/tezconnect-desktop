@@ -2,8 +2,8 @@
 //!
 //! Reconnect policy (server docs, §4.4): after a network error or a server-initiated
 //! disconnect with `reconnect: true`, wait `retry_after_ms` if given, otherwise back off
-//! 1 s → 30 s with ±30 % jitter. `superseded`, `blocked`, `deleted`, a blocked device
-//! or a missing enrollment key stop the loop until the user asks to connect again.
+//! 1 s → 30 s with ±30 % jitter. `superseded`, `blocked`, `deleted`, `client_outdated`,
+//! a blocked device or a missing enrollment key stop the loop until the user asks to connect again.
 //!
 //! While online, the loop also forwards session messages both ways (see
 //! [`super::sessions`]) and keeps the server's `allow_incoming` in step with settings.
@@ -45,6 +45,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const TOKEN_MARGIN: Duration = Duration::from_secs(60);
 /// The server never sends frames over 64 KiB; anything much larger is a fault.
 const MAX_MESSAGE: usize = 128 * 1024;
+/// This version is below the server's `MIN_CLIENT_VERSION` (server 0.3.0+).
+const CLIENT_OUTDATED: &str = "client_outdated";
 const BACKOFF_MIN: Duration = Duration::from_secs(1);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
 
@@ -486,6 +488,11 @@ async fn handle(app: &AppHandle, account: &Account, message: &Incoming) -> Optio
         "error" => {
             let e: Result<ErrorPayload, _> = message.payload();
             match e {
+                // Sent instead of `device.registered`; the connection closes right after it.
+                Ok(e) if e.code == CLIENT_OUTDATED => {
+                    tracing::warn!(message = ?e.message, "this version is too old for the server");
+                    return Some(Outcome::Stop(ServerProblem::ClientOutdated));
+                }
                 Ok(e) => {
                     tracing::warn!(code = %e.code, message = ?e.message, "the server rejected a message")
                 }
@@ -505,6 +512,7 @@ async fn disconnect_outcome(account: &Account, d: Disconnect) -> Outcome {
     match d.reason.as_str() {
         "superseded" => Outcome::Stop(ServerProblem::Superseded),
         "blocked" => Outcome::Stop(ServerProblem::Blocked),
+        CLIENT_OUTDATED => Outcome::Stop(ServerProblem::ClientOutdated),
         "deleted" => {
             account.forget().await;
             Outcome::Stop(ServerProblem::Deleted)
@@ -561,6 +569,7 @@ fn account_outcome(err: AccountError) -> Outcome {
         },
         AccountError::Blocked => Outcome::Stop(ServerProblem::Blocked),
         AccountError::EnrollmentKey => Outcome::Stop(ServerProblem::EnrollmentKey),
+        AccountError::ClientOutdated => Outcome::Stop(ServerProblem::ClientOutdated),
         AccountError::Rejected(_) => Outcome::rejected(),
         AccountError::Storage(_) => Outcome::Stop(ServerProblem::Storage),
     }
@@ -718,6 +727,18 @@ mod tests {
         assert_eq!(
             account_outcome(AccountError::EnrollmentKey),
             Outcome::Stop(ServerProblem::EnrollmentKey)
+        );
+        // HTTP 403 from registration: retrying cannot help until the program is updated.
+        assert_eq!(
+            account_outcome(
+                crate::server::api::ApiError::Http {
+                    status: 403,
+                    code: CLIENT_OUTDATED.into(),
+                    retry_after: None
+                }
+                .into()
+            ),
+            Outcome::Stop(ServerProblem::ClientOutdated)
         );
         assert_eq!(
             account_outcome(AccountError::Network {
