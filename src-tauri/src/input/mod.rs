@@ -17,7 +17,7 @@ pub mod state;
 mod windows;
 
 #[cfg(windows)]
-pub use windows::Injector;
+pub use windows::{Injector, send_input};
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -35,7 +35,7 @@ pub struct Injector;
 
 #[cfg(not(any(windows, target_os = "macos")))]
 impl Injector {
-    pub fn start() -> std::io::Result<Self> {
+    pub fn start(_elevated: crate::service::Elevated) -> std::io::Result<Self> {
         Ok(Self)
     }
 

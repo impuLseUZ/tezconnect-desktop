@@ -24,10 +24,10 @@
 - DXGI Desktop Duplication fallback for systems where WGC is unavailable
 - Backend API: accounts, address book, authorization
 - [x] Access by password, without anyone at the computer; off by default, never stored or sent as text ([SECURITY.md](SECURITY.md))
-- Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
+- [x] Windows service, turned on in the settings: administrator windows, UAC prompts and the lock screen ([SECURITY.md](SECURITY.md))
+- Ctrl+Alt+Del through that service; reaching a computer where nobody has signed in since it started
 - [x] Win key and system shortcuts sent from a Windows viewer (low-level keyboard hook), shortcuts menu in the session ([INPUT.md](INPUT.md))
 - Pause/Break and browser/launcher keys
-- Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
 - [x] Shared clipboard for text, both ways, while control is allowed ([INPUT.md](INPUT.md))
 - [x] File transfer both ways while control is allowed, to DownloadsTez Connect ([FILES.md](FILES.md))
 - Browsing the other computer's folders; resuming an interrupted file

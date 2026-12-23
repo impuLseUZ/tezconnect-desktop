@@ -98,6 +98,29 @@ jobs:
           if ($new.CommandLine -notmatch "--autostart") { throw "the switches did not reach the new copy" }
           Stop-Process -Id $new.ProcessId -Force
 
+      # The optional service (src-tauri/src/service): input and pictures on another desktop, who is let in,
+      # and that uninstalling the program takes the service along.
+      - name: Check the Windows service
+        shell: pwsh
+        run: |
+          Push-Location src-tauri
+          cargo run --example service_check
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code) { throw "the service does not do its work" }
+          $app = "$env:LOCALAPPDATA\Tez Connect\tezconnect.exe"
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $install = Start-Process $app -ArgumentList "--service-install", $sid -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "the installed program cannot install the service" }
+          if ((Get-Service TezConnectService).Status -ne "Running") { throw "the service does not run" }
+          Start-Process (Join-Path (Split-Path $app) "uninstall.exe") -ArgumentList "/S" -Wait
+          $until = (Get-Date).AddSeconds(40)
+          while ((Test-Path $app) -or (Test-Path "$env:ProgramFiles\Tez Connect Service") -or
+                 (Get-Service TezConnectService -ErrorAction SilentlyContinue)) {
+            if ((Get-Date) -gt $until) { throw "uninstalling left something behind" }
+            Start-Sleep 1
+          }
+
       # The same tezconnect.exe the installer contains, to run without installing. Settings and sign-in still
       # live in %APPDATA%, like the installed app; WebView2 must already be on the computer (it is on Windows 11).
       - name: Pack the portable version

@@ -11,6 +11,7 @@
 //! - `network`  — LAN availability
 //! - `security` — session verification code, access password, limits on incoming requests
 //! - `server`   — Tez Connect server: registration, login, signaling WebSocket
+//! - `service`  — optional Windows service: UAC prompts, administrator windows, lock screen
 //! - `session`  — remote sessions (host/viewer), approval, history
 //! - `signaling`— LAN TCP signaling and mDNS discovery
 //! - `storage`  — JSON persistence: settings, history, paths
@@ -31,6 +32,7 @@ pub mod media;
 pub mod network;
 pub mod security;
 pub mod server;
+pub mod service;
 pub mod session;
 pub mod signaling;
 pub mod state;
@@ -40,6 +42,10 @@ pub mod utils;
 pub mod webrtc;
 
 pub fn run() {
+    // The Windows service, its helper and its installer are this same program.
+    if let Some(code) = service::run_from_args() {
+        std::process::exit(code);
+    }
     // A second copy on the same data would log in with the same credentials and make
     // the server revoke this one (see app::single_instance): show the running copy instead.
     let profile = storage::paths::read_profile().ok().flatten();
@@ -86,6 +92,8 @@ pub fn run() {
             commands::app::read_log,
             commands::app::log_ui_event,
             commands::app::get_host_permissions,
+            commands::app::get_service_state,
+            commands::app::set_service,
             commands::app::request_host_permission,
             commands::clipboard::set_clipboard_sharing,
             commands::clipboard::write_clipboard,

@@ -117,6 +117,7 @@ fn switch_many(args: &Args) -> Result<(), String> {
     let (tx, rx) = mpsc::channel();
     let config = PipelineConfig {
         monitor_id: None,
+        elevated: Default::default(),
         fps: args.fps,
         quality: args.quality,
     };
@@ -154,6 +155,7 @@ fn restart_many(args: &Args) {
         let (tx, rx) = mpsc::channel();
         let config = PipelineConfig {
             monitor_id: args.monitor.clone(),
+            elevated: Default::default(),
             fps: args.fps,
             quality: args.quality,
         };
@@ -279,6 +281,7 @@ fn main() {
     let (tx, rx) = mpsc::channel();
     let config = PipelineConfig {
         monitor_id: args.monitor.clone(),
+        elevated: Default::default(),
         fps: args.fps,
         quality: args.quality,
     };

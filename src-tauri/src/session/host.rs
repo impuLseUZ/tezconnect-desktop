@@ -25,6 +25,7 @@ use crate::app::approval::{self, ApprovalWindowGuard};
 use crate::app::window;
 use crate::clipboard::{ClipboardSync, Copied};
 use crate::encoder::{EncodedFrame, MAX_BITRATE_BPS, target_bitrate};
+use crate::service::Elevated;
 use crate::media::{
     self, EndReason, MediaSink, PipelineConfig, PipelineHandle, PipelineStats, StreamInfo,
 };
@@ -861,6 +862,8 @@ impl Streaming {
             skipping: false,
             want_keyframe: Arc::clone(&self.want_keyframe),
         };
+        self.config.elevated = Elevated::connect();
+        self.control.elevated = self.config.elevated.clone();
         match media::start(self.config.clone(), sink) {
             Ok(handle) => {
                 tracing::info!("viewer connected; screen capture started");
@@ -1023,6 +1026,7 @@ async fn stream(
                 monitor_id: None,
                 fps: s.max_fps,
                 quality: s.video_quality,
+                elevated: Elevated::default(),
             },
             s.share_clipboard,
             s.share_files,

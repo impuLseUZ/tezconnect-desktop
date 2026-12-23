@@ -42,7 +42,7 @@ pub struct Injector {
 }
 
 impl Injector {
-    pub fn start() -> std::io::Result<Self> {
+    pub fn start(_elevated: crate::service::Elevated) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel::<Vec<RawInput>>();
         let refused = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&refused);

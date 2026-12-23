@@ -4,6 +4,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{AppError, AppResult};
+use crate::service::ServiceState;
 use crate::state::AppState;
 use crate::utils::logging::{self, LogTail};
 use crate::utils::sync;
@@ -119,6 +120,46 @@ pub async fn pick_log_dir(app: AppHandle) -> AppResult<Option<String>> {
             Ok(Some(path.display().to_string()))
         }
     }
+}
+
+/// The Windows service for administrator windows, UAC prompts and the lock screen.
+#[tauri::command]
+pub async fn get_service_state() -> AppResult<ServiceState> {
+    #[cfg(windows)]
+    {
+        blocking(|| Ok(crate::service::manage::state())).await
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(ServiceState::Unavailable)
+    }
+}
+
+/// Turns that service on or off; Windows asks the person here for administrator rights.
+#[tauri::command]
+pub async fn set_service(on: bool) -> AppResult<ServiceState> {
+    #[cfg(windows)]
+    {
+        blocking(move || {
+            crate::service::manage::set(on)?;
+            let state = crate::service::manage::state();
+            tracing::info!(on, ?state, "the Windows service was changed");
+            Ok(state)
+        })
+        .await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on;
+        Ok(ServiceState::Unavailable)
+    }
+}
+
+#[cfg(windows)]
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> AppResult<T> + Send + 'static) -> AppResult<T> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| AppError::Internal(format!("the service task failed: {e}")))?
 }
 
 /// macOS privacy permissions hosting needs; `null` on platforms without them.

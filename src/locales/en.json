@@ -265,6 +265,16 @@
       "differs": "The passwords do not match.",
       "saved": "Access by password is on",
       "turnedOff": "Access by password is off"
+    },
+    "service": {
+      "title": "Administrator windows and lock screen",
+      "helpOff": "The person connected does not see UAC prompts or the lock screen and cannot control administrator windows. A Windows service lifts this limit. Windows asks for administrator rights once.",
+      "helpOn": "The person connected sees UAC prompts and the lock screen and controls administrator windows. The service works only during a session. While it is on, another program under your account could try to control such windows through it.",
+      "helpRepair": "The service is installed but not running, or set up for another copy of Tez Connect. Turn it on again: Windows asks for administrator rights.",
+      "repair": "Turn on again",
+      "turnOff": "Turn off",
+      "turnedOn": "The service is on",
+      "turnedOff": "The service is off and removed"
     }
   },
   "errors": {
@@ -298,7 +308,9 @@
       "newIdNeedsServer": "New IDs are issued by the Tez Connect server. Wait until it is connected and try again.",
       "startupDisabledByUser": "Starting Tez Connect at sign-in is turned off in Task Manager. Turn it on there: Task Manager → Startup apps.",
       "startupByPolicy": "Starting at sign-in is not allowed by your organization's policy.",
-      "passwordLength": "The password must have 8 to 128 characters."
+      "passwordLength": "The password must have 8 to 128 characters.",
+      "serviceDeclined": "The service was not changed: administrator rights were not given",
+      "serviceFailed": "Could not change the service. Restart the computer and try again."
     }
   },
   "preview": {
@@ -409,7 +421,7 @@
       "controlGranted": "The owner of the computer allowed control",
       "controlRevoked": "The owner of the computer withdrew control",
       "exitFullscreen": "Exit full screen",
-      "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected.",
+      "inputRefused": "The remote computer does not accept input. Its screen is locked, a UAC prompt or an administrator window is open, or its Remote Desktop (RDP) session is minimized or disconnected. The setting “Administrator windows and lock screen” on that computer helps with the first three.",
       "inputRefusedMac": "The Mac does not accept input: Tez Connect is not allowed under System Settings → Privacy & Security → Accessibility there. The person at the Mac can allow it on the Tez Connect home screen.",
       "clipboardTooLarge": "The copied text is too long: up to 64 KB of text goes to the other computer."
     },

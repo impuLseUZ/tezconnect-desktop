@@ -119,6 +119,9 @@ export interface HostPermissions {
 
 export type HostPermission = keyof HostPermissions;
 
+/** The optional Windows service; `repair`: installed, but stopped or set up for another copy. */
+export type ServiceState = "unavailable" | "off" | "on" | "repair";
+
 export interface AppInfo {
   name: string;
   version: string;

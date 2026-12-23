@@ -21,6 +21,7 @@ use serde::Serialize;
 use crate::capture::{MonitorInfo, choose_monitor};
 use crate::encoder::{EncodedFrame, EncoderInfo};
 use crate::error::{AppError, AppResult};
+use crate::service::Elevated;
 use crate::storage::settings::VideoQuality;
 
 pub use stats::PipelineStats;
@@ -31,6 +32,8 @@ pub struct PipelineConfig {
     pub monitor_id: Option<String>,
     pub fps: u32,
     pub quality: VideoQuality,
+    /// Pictures of UAC prompts and the lock screen, where the service runs.
+    pub elevated: Elevated,
 }
 
 /// Describes the encoded stream. Sent before the first frame and again whenever the
