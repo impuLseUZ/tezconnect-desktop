@@ -19,6 +19,8 @@ pub(super) struct Reply {
     /// The monitor the viewer wants to see, while control is allowed: whoever may move
     /// windows here may also look at the other monitors.
     pub monitor: Option<usize>,
+    /// An answer to the password question.
+    pub proof: Option<String>,
 }
 
 /// A message that is not input, for the session to handle.
@@ -26,6 +28,7 @@ enum Other {
     Hello(PeerHello),
     Clipboard(String),
     Monitor(usize),
+    Proof(String),
 }
 
 /// The viewer's version and features from its hello.
@@ -73,11 +76,13 @@ impl Control {
             hello: None,
             clipboard: None,
             monitor: None,
+            proof: None,
         };
         match other {
             Some(Other::Hello(hello)) => reply.hello = Some(hello),
             Some(Other::Clipboard(text)) => reply.clipboard = Some(text),
             Some(Other::Monitor(index)) => reply.monitor = Some(index),
+            Some(Other::Proof(proof)) => reply.proof = Some(proof),
             None => {}
         }
         reply
@@ -104,6 +109,9 @@ impl Control {
         };
         if let ViewerMessage::Hello { app, features } = message {
             return Some(Other::Hello(PeerHello { app, features }));
+        }
+        if let ViewerMessage::Password { proof } = message {
+            return Some(Other::Proof(proof));
         }
         if !self.allowed || !active {
             // A viewer that does not know yet; nothing is applied.

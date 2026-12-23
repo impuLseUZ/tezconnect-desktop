@@ -28,9 +28,11 @@ const MAX_FEATURE_LEN: usize = 32;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What this build supports on the `input` channel, sent in the hello (for the logs
 /// and future decisions; unknown names are ignored).
-pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused", CLIPBOARD_FEATURE, MONITORS_FEATURE];
+pub const FEATURES: &[&str] = &["control", "verificationCode", "inputRefused", CLIPBOARD_FEATURE, MONITORS_FEATURE, PASSWORD_FEATURE];
 /// The viewer can show a choice of the host's monitors (in the hello).
 pub const MONITORS_FEATURE: &str = "monitors";
+/// The viewer can answer [`HostMessage::PasswordWanted`] (in the hello).
+pub const PASSWORD_FEATURE: &str = "password";
 /// Monitors listed to the viewer at most.
 pub const MAX_MONITORS: usize = 16;
 /// Added to the host's hello on a Mac, so a viewer on Windows can send its Ctrl as Cmd.
@@ -80,6 +82,8 @@ pub enum ViewerMessage {
     Clipboard { text: String },
     /// Show this monitor: its place in the last [`HostMessage::Monitors`] list.
     Monitor { index: usize },
+    /// The answer to [`HostMessage::PasswordWanted`]: 32 bytes in hex, never the password.
+    Password { proof: String },
 }
 
 /// One of the host's monitors, as the viewer and the interface here see it.
@@ -107,6 +111,21 @@ pub enum HostMessage {
     /// The monitors here and which one is shown (`current`, `None` until video starts).
     /// Sent to viewers with the `monitors` feature, again whenever something changes.
     Monitors { list: Vec<SharedMonitor>, current: Option<usize> },
+    /// The request is not accepted yet, and the access password would open it. `salt` and
+    /// `nonce` in hex; `wrong`: the last answer was not right; `left`: attempts left.
+    PasswordWanted { salt: String, nonce: String, wrong: bool, left: usize },
+    /// The password was right, or the person here allowed the connection.
+    AccessGranted,
+    /// The request is refused; the session ends.
+    AccessRefused { reason: Refusal },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Refusal {
+    Declined,
+    Timeout,
+    WrongPassword,
 }
 
 impl HostMessage {
@@ -208,6 +227,12 @@ fn validate(message: ViewerMessage) -> Result<ViewerMessage, Refused> {
             }
             ViewerMessage::Monitor { index }
         }
+        ViewerMessage::Password { proof } => {
+            if proof.len() != 64 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(Refused::BadValue);
+            }
+            ViewerMessage::Password { proof }
+        }
     })
 }
 
@@ -252,6 +277,23 @@ mod tests {
         assert_eq!(
             HostMessage::Monitors { list, current: Some(0) }.to_json(),
             r#"{"t":"monitors","list":[{"width":2560,"height":1440,"primary":true}],"current":0}"#
+        );
+    }
+
+    #[test]
+    fn password_messages() {
+        let proof = "0f".repeat(32);
+        assert_eq!(
+            parse(format!(r#"{{"t":"password","proof":"{proof}"}}"#).as_bytes()),
+            Ok(ViewerMessage::Password { proof })
+        );
+        assert_eq!(parse(br#"{"t":"password","proof":"my password"}"#), Err(Refused::BadValue));
+        let wanted = HostMessage::PasswordWanted { salt: "00".into(), nonce: "11".into(), wrong: true, left: 2 };
+        assert_eq!(wanted.to_json(), r#"{"t":"passwordWanted","salt":"00","nonce":"11","wrong":true,"left":2}"#);
+        assert_eq!(HostMessage::AccessGranted.to_json(), r#"{"t":"accessGranted"}"#);
+        assert_eq!(
+            HostMessage::AccessRefused { reason: Refusal::WrongPassword }.to_json(),
+            r#"{"t":"accessRefused","reason":"wrongPassword"}"#
         );
     }
 

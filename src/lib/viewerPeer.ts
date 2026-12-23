@@ -1,4 +1,4 @@
-import type { ConnectionType, IceServer, SharedMonitor, WebCandidate } from "@/types";
+import type { AccessRefusal, ConnectionType, IceServer, SharedMonitor, WebCandidate } from "@/types";
 
 /**
  * Viewer side of the WebRTC connection, running on WebView2's own RTCPeerConnection so
@@ -44,6 +44,11 @@ export interface ViewerPeerHandlers {
   onClipboard?: (text: string) => void;
   /** The host's monitors and which one is shown (hosts without the choice send none). */
   onMonitors?: (list: SharedMonitor[], current: number | null) => void;
+  /** The request is still open there; its access password would open it. */
+  onPasswordWanted?: (question: PasswordQuestion) => void;
+  /** The password was right, or the person there allowed the connection. */
+  onAccessGranted?: () => void;
+  onAccessRefused?: (reason: AccessRefusal) => void;
   /** The host's `files` channel opened (binary messages arrive as ArrayBuffer). */
   onFilesChannel?: (channel: RTCDataChannel) => void;
 }
@@ -113,7 +118,20 @@ export function isHiddenCandidate(line: string): boolean {
   return /\s[0-9a-f-]+\.local\s/i.test(line);
 }
 
+/** The host's question for its access password; each is good for one answer. */
+export interface PasswordQuestion {
+  salt: string;
+  nonce: string;
+  /** The last answer was not right. */
+  wrong: boolean;
+  /** Attempts left. */
+  left: number;
+}
+
 export type HostMessage =
+  | { t: "passwordWanted"; question: PasswordQuestion }
+  | { t: "accessGranted" }
+  | { t: "accessRefused"; reason: AccessRefusal }
   | { t: "control"; allowed: boolean }
   | { t: "inputRefused" }
   | { t: "hello"; app: string; macHost: boolean; clipboard: boolean; files: boolean }
@@ -149,6 +167,15 @@ function parseMonitors(list: unknown, current: unknown): HostMessage | null {
   return { t: "monitors", list: monitors, current: shown ? current : null };
 }
 
+function parsePasswordQuestion(m: Record<string, unknown>): HostMessage | null {
+  const { salt, nonce, wrong, left } = m;
+  const hex = (v: unknown, bytes: number): v is string => typeof v === "string" && v.length === bytes * 2 && /^[0-9a-f]+$/i.test(v);
+  if (!hex(salt, 16) || !hex(nonce, 32) || typeof wrong !== "boolean" || typeof left !== "number") return null;
+  return { t: "passwordWanted", question: { salt, nonce, wrong, left } };
+}
+
+const REFUSALS: readonly unknown[] = ["declined", "timeout", "wrongPassword"] satisfies AccessRefusal[];
+
 /** Whether text may go into the clipboard: not empty, not too long, no NUL. */
 export function isClipboardText(text: string): boolean {
   return text.length > 0 && !text.includes("\0") && utf8.encode(text).length <= MAX_CLIPBOARD_TEXT_BYTES;
@@ -164,6 +191,12 @@ export function parseHostMessage(text: string): HostMessage | null {
     if (m.t === "monitors") {
       const { list, current } = m as { list?: unknown; current?: unknown };
       return parseMonitors(list, current);
+    }
+    if (m.t === "passwordWanted") return parsePasswordQuestion(m as Record<string, unknown>);
+    if (m.t === "accessGranted") return { t: "accessGranted" };
+    if (m.t === "accessRefused") {
+      const { reason } = m as { reason?: unknown };
+      return { t: "accessRefused", reason: REFUSALS.includes(reason) ? (reason as AccessRefusal) : "declined" };
     }
     const { app, features } = m as { app?: unknown; features?: unknown };
     if (m.t === "hello" && typeof app === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(app)) {
@@ -287,6 +320,9 @@ export class ViewerPeer {
         else if (message?.t === "hello") handlers.onPeerHello?.(message.app, message.macHost, message.clipboard, message.files);
         else if (message?.t === "clipboard") handlers.onClipboard?.(message.text);
         else if (message?.t === "monitors") handlers.onMonitors?.(message.list, message.current);
+        else if (message?.t === "passwordWanted") handlers.onPasswordWanted?.(message.question);
+        else if (message?.t === "accessGranted") handlers.onAccessGranted?.();
+        else if (message?.t === "accessRefused") handlers.onAccessRefused?.(message.reason);
       });
       channel.addEventListener("close", () => {
         if (this.input === channel) this.input = null;

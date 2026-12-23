@@ -10,9 +10,11 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { isMacViewer } from "@/lib/remoteInput";
+import { PasswordAccess } from "@/components/common/PasswordAccess";
 import { UpdateSettingsStatus } from "@/components/common/UpdateNotice";
 import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { accessService } from "@/services/access";
 import { appService } from "@/services/app";
 import { errorMessage } from "@/services/ipc";
 import { serverService } from "@/services/server";
@@ -96,6 +98,7 @@ export function SettingsPage() {
   const server = useDeviceStore((s) => s.server);
   const reloadDevice = useDeviceStore((s) => s.load);
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [passwordOn, setPasswordOn] = useState<boolean | null>(null);
   const [name, setName] = useState(settings?.computerName ?? "");
   const [port, setPort] = useState(String(settings?.lanPort ?? 47800));
   const [serverUrl, setServerUrl] = useState(settings?.serverUrl ?? "");
@@ -105,6 +108,7 @@ export function SettingsPage() {
   const refreshInfo = () => appService.info().then(setInfo).catch(() => undefined);
   useEffect(() => {
     void refreshInfo();
+    accessService.isOn().then(setPasswordOn).catch(() => undefined);
   }, []);
   useEffect(() => setName(settings?.computerName ?? ""), [settings?.computerName]);
   useEffect(() => setPort(String(settings?.lanPort ?? 47800)), [settings?.lanPort]);
@@ -351,14 +355,15 @@ export function SettingsPage() {
             />
             <Row
               label={t("settings.security.confirm")}
-              help={t("settings.security.confirmHelp")}
+              help={t(passwordOn ? "settings.security.confirmHelpPassword" : "settings.security.confirmHelp")}
               control={
                 <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
                   <Lock className="size-3.5" aria-hidden />
-                  {t("settings.security.alwaysOn")}
+                  {t(passwordOn ? "settings.security.exceptPassword" : "settings.security.alwaysOn")}
                 </span>
               }
             />
+            <PasswordAccess on={passwordOn} onChange={setPasswordOn} />
             <Row
               label={t("settings.security.allowControl")}
               help={t("settings.security.allowControlHelp")}

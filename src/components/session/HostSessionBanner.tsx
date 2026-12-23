@@ -79,6 +79,7 @@ export function HostSessionBanner() {
           {live.peer.remoteId && live.peer.name && (
             <span className="digits ml-2 text-onair-foreground/60">{formatRemoteId(live.peer.remoteId)}</span>
           )}
+          {live.byPassword && <span className="ml-2 text-onair-foreground/60">{t("session.host.byPassword")}</span>}
         </p>
         {live.verificationCode && (
           <span

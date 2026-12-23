@@ -33,10 +33,14 @@ The installer shows this summary before it installs anything (`src-tauri/install
 ## Kept on this computer
 
 Settings, connection history and logs stay on the computer (see the paths in [README.md](README.md)). Logs do not
-contain TURN passwords or the login token. Nothing is sent to us automatically from them; a person may copy them
+contain TURN passwords, the login token or the access password. If you set an access password, only a value to check
+it against is kept (`access-password.dat`, encrypted; in the Keychain on a Mac), not the password. Nothing is sent to us automatically from them; a person may copy them
 from the Log page to send them to support.
 
 ## The other side of a session
+
+With access by password on, a computer that asks to connect by your ID learns this computer's IP addresses and program
+version before the password is entered; without it, only after you allow the connection.
 
 The person you connect to, or who connects to you, sees your screen (as the host) and your computer's name and
 Remote ID. With mouse and keyboard control allowed, the viewer can use your computer until you withdraw it or

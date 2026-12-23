@@ -67,6 +67,16 @@ describe("buttons, wheel and keys", () => {
 });
 
 describe("parseHostMessage", () => {
+  it("reads the password question and what became of the request", () => {
+    const question = { salt: "0f".repeat(16), nonce: "a1".repeat(32), wrong: true, left: 3 };
+    expect(parseHostMessage(JSON.stringify({ t: "passwordWanted", ...question }))).toEqual({ t: "passwordWanted", question });
+    expect(parseHostMessage(JSON.stringify({ t: "passwordWanted", ...question, salt: "0f" }))).toBeNull();
+    expect(parseHostMessage(JSON.stringify({ t: "passwordWanted", ...question, nonce: "x".repeat(64) }))).toBeNull();
+    expect(parseHostMessage('{"t":"accessGranted"}')).toEqual({ t: "accessGranted" });
+    expect(parseHostMessage('{"t":"accessRefused","reason":"wrongPassword"}')).toEqual({ t: "accessRefused", reason: "wrongPassword" });
+    expect(parseHostMessage('{"t":"accessRefused","reason":"later"}')).toEqual({ t: "accessRefused", reason: "declined" });
+  });
+
   it("reads the host's messages and ignores anything else", () => {
     expect(parseHostMessage('{"t":"control","allowed":true}')).toEqual({ t: "control", allowed: true });
     expect(parseHostMessage('{"t":"control","allowed":false}')).toEqual({ t: "control", allowed: false });

@@ -15,6 +15,8 @@ use crate::webrtc::turn::crypto::sha256;
 /// Domain separation: the hash is used for nothing else.
 const CONTEXT: &str = "tezconnect-verification-v1";
 
+const CHANNEL_CONTEXT: &str = "tezconnect-channel-v1";
+
 /// The verification code ("482 913") for a session whose host offered `offer_sdp` and
 /// whose viewer answered `answer_sdp`; `None` if either has no DTLS fingerprint.
 pub fn verification_code(offer_sdp: &str, answer_sdp: &str) -> Option<String> {
@@ -23,6 +25,14 @@ pub fn verification_code(offer_sdp: &str, answer_sdp: &str) -> Option<String> {
     let digest = sha256(format!("{CONTEXT}\n{host}\n{viewer}").as_bytes());
     let n = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
     Some(format!("{:03} {:03}", n / 1000, n % 1000))
+}
+
+/// Names one encrypted connection by both certificates, for proofs that must not work on
+/// another one ([`super::password`]); `None` if either SDP has no DTLS fingerprint.
+pub fn channel_id(offer_sdp: &str, answer_sdp: &str) -> Option<[u8; 32]> {
+    let host = fingerprint(offer_sdp)?;
+    let viewer = fingerprint(answer_sdp)?;
+    Some(sha256(format!("{CHANNEL_CONTEXT}\n{host}\n{viewer}").as_bytes()))
 }
 
 /// The first `a=fingerprint:` of an SDP, normalized ("sha-256 AB:CD:…") so both sides
@@ -78,6 +88,15 @@ mod tests {
         assert_ne!(genuine, at_host);
         assert_ne!(genuine, at_viewer);
         assert_ne!(at_host, at_viewer);
+    }
+
+    #[test]
+    fn a_channel_is_the_same_on_both_sides_and_only_there() {
+        let id = channel_id(&sdp(HOST), &sdp(VIEWER));
+        assert!(id.is_some());
+        assert_eq!(id, channel_id(&sdp(&HOST.to_lowercase()), &sdp(VIEWER)));
+        assert_ne!(id, channel_id(&sdp(HOST), &sdp(OTHER)));
+        assert_ne!(id, channel_id(&sdp(OTHER), &sdp(VIEWER)));
     }
 
     #[test]

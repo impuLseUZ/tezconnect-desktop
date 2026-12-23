@@ -64,6 +64,7 @@ pub fn setup(app: &mut App) -> AppResult<()> {
     let at_sign_in = std::env::args().any(|a| a == AUTOSTART_ARG) || crate::app::package::launched_at_startup();
     let start_hidden = settings.start_minimized && at_sign_in;
 
+    let access = crate::security::access::PasswordAccess::load(paths.access_password_file());
     let state = AppState {
         paths,
         identity: RwLock::new(identity),
@@ -78,6 +79,7 @@ pub fn setup(app: &mut App) -> AppResult<()> {
 
     app.manage(log_guard);
     app.manage(state);
+    app.manage(access);
     app.manage(SessionManager::new(handle.clone()));
     app.manage(ServerService::new(handle.clone(), server_address));
     app.manage(UpdateService::new());

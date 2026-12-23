@@ -53,6 +53,7 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `input::macos` | `Injector`: `CGEvent` posted at the HID tap on its own thread. Keeps what `SendInput` does not need: dragged events while a button is held, modifier flags on every event, click state for double clicks, wheel remainder. Reports a refusal when Accessibility is not allowed. A Mac host adds `macHost` to its hello; a PC viewer then swaps Ctrl and the Windows key so Ctrl+C copies on the Mac. |
 | `update` | Reads `https://tezconnect.uz/download/latest.json` (30 s after start, every 6 h, on demand): newer version available, below the minimum; download links limited to https tezconnect.uz. Event `update://status`. |
 | `security::verification` | Six-digit verification code from the host's and the viewer's DTLS fingerprints (SHA-256 via CNG); both sides compute it from the same offer and answer. |
+| `security::password`, `security::access` | Access password: SCRAM-like proof with Argon2id bound to both DTLS fingerprints; what is kept, and the limits on wrong passwords. `session::gate` holds a request open until the password or the person here decides; `app::indicator` is the bar on top of the screen meanwhile. See [SECURITY.md](SECURITY.md). |
 | `security::rate_limit` | LAN connection requests: 5 a minute per address, 30 in total. |
 | `session::summary` | Host: one "sharing: last minute" log line (FPS, bitrate, CPU, memory, RTT, loss). |
 | `session::control` | Host: applies input only while control is allowed and the session is active; starts the injector on first use. |
@@ -168,7 +169,7 @@ A calm desktop tool rather than a dashboard: one working surface, few borders, c
   time, End session).
 - **History**: search by name or ID, direction and result filters, rows grouped by day with sticky day headers.
   **Settings**: General, Security, Connection, About, with a side index at wide widths. Only settings that work
-  are shown (no unattended access, no updater).
+  are shown (nothing that is not there yet).
 
 Brand: the Tez Connect mark (two screens joined by a bridge) is drawn in `components/common/Logo.tsx`
 (`LogoMark`, `AppIcon`, `Logo` with the wordmark); sources are `assets/logo-mark.svg` (colour) and `assets/logo.svg`

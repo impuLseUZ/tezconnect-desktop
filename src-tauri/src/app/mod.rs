@@ -4,6 +4,7 @@ pub mod approval;
 pub mod package;
 pub mod permissions;
 pub mod bootstrap;
+pub mod indicator;
 pub mod single_instance;
 pub mod texts;
 pub mod tray;

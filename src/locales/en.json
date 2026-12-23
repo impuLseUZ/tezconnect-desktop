@@ -203,7 +203,9 @@
       "shareClipboard": "Shared clipboard",
       "shareClipboardHelp": "While control is allowed, text copied on one computer can be pasted on the other, both ways. Text only, up to 64 KB. Passwords copied from a password manager are not shared.",
       "shareFiles": "File transfer",
-      "shareFilesHelp": "While control is allowed, files can be sent both ways. Received files are saved to the Tez Connect folder in Downloads."
+      "shareFilesHelp": "While control is allowed, files can be sent both ways. Received files are saved to the Tez Connect folder in Downloads.",
+      "exceptPassword": "Except with the password",
+      "confirmHelpPassword": "A request is allowed by the person at this computer or by the right access password. Any session is visible here and can be ended."
     },
     "logs": {
       "folder": "Log folder",
@@ -249,6 +251,20 @@
       "address": "Server address",
       "addressHelp": "On another server this computer gets a different ID.",
       "addressSaved": "Server address saved. Connecting…"
+    },
+    "access": {
+      "title": "Access by password",
+      "helpOff": "Off. With a password you can connect to this computer when nobody is at it: see the screen, control it and transfer files.",
+      "helpOn": "On. Anyone who knows the password connects without your permission and can control this computer. During such a session a bar with an “End” button stays at the top of the screen.",
+      "set": "Set a password",
+      "change": "Change password",
+      "turnOff": "Turn off",
+      "password": "New password",
+      "repeat": "Once more",
+      "rule": "At least 8 characters. Use a password you have nowhere else: it opens the whole computer.",
+      "differs": "The passwords do not match.",
+      "saved": "Access by password is on",
+      "turnedOff": "Access by password is off"
     }
   },
   "errors": {
@@ -281,7 +297,8 @@
       "serverUrlInsecure": "The address must start with https://.",
       "newIdNeedsServer": "New IDs are issued by the Tez Connect server. Wait until it is connected and try again.",
       "startupDisabledByUser": "Starting Tez Connect at sign-in is turned off in Task Manager. Turn it on there: Task Manager → Startup apps.",
-      "startupByPolicy": "Starting at sign-in is not allowed by your organization's policy."
+      "startupByPolicy": "Starting at sign-in is not allowed by your organization's policy.",
+      "passwordLength": "The password must have 8 to 128 characters."
     }
   },
   "preview": {
@@ -338,7 +355,8 @@
       "controlOn": "They will be able to use your mouse and keyboard. You can withdraw this at any moment with the button on the bar at the top of the window.",
       "controlOnClipboard": "They will be able to use your mouse and keyboard, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window.",
       "controlOnFiles": "They will be able to use your mouse and keyboard and send files both ways. You can withdraw this at any moment with the button on the bar at the top of the window.",
-      "controlOnBoth": "They will be able to use your mouse and keyboard and send files both ways, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window."
+      "controlOnBoth": "They will be able to use your mouse and keyboard and send files both ways, and copied text will be shared between both computers. You can withdraw this at any moment with the button on the bar at the top of the window.",
+      "password": "Access by password is on: with the right password the session starts without your answer."
     },
     "host": {
       "sharing": "{{who}} is viewing your screen",
@@ -350,7 +368,9 @@
       "allowControl": "Allow control",
       "denyControl": "Withdraw control",
       "controlOnHint": "Can use your mouse and keyboard",
-      "controlOffHint": "Only watching, cannot control"
+      "controlOffHint": "Only watching, cannot control",
+      "byPassword": "entered with the password",
+      "indicatorControl": "{{who}} is controlling this computer"
     },
     "viewer": {
       "eyebrow": "Connecting to",
@@ -527,6 +547,10 @@
       "terminated": {
         "title": "The session was ended by the server",
         "hint": "Sessions last up to 24 hours, and an administrator can end them. Connect again if you still need to."
+      },
+      "wrongPassword": {
+        "title": "Wrong password",
+        "hint": "The password was wrong too many times. Wait 15 minutes, or ask the person at that computer to allow the connection."
       }
     },
     "quality": {
@@ -543,6 +567,13 @@
       "mineOlder": "You have Tez Connect {{mine}}, the other side has {{theirs}}. Update Tez Connect: some features may not work.",
       "theirsOlder": "The other side has an older Tez Connect ({{theirs}}; you have {{mine}}). Ask them to update: control or the verification code may not work.",
       "peer": "Other side's version"
+    },
+    "password": {
+      "title": "Enter the access password",
+      "hint": "Or wait: the person at that computer can allow the connection themselves.",
+      "submit": "Connect",
+      "wrong_one": "Wrong password. {{count}} attempt left.",
+      "wrong_other": "Wrong password. {{count}} attempts left."
     }
   },
   "server": {

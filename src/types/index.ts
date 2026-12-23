@@ -212,6 +212,7 @@ export type SessionEnd =
   | { kind: "localEnded" }
   | { kind: "remoteEnded" }
   | { kind: "declined" }
+  | { kind: "wrongPassword" }
   | { kind: "timeout" }
   | { kind: "busy" }
   | { kind: "wrongId" }
@@ -288,6 +289,10 @@ export interface SessionSnapshot {
   verificationCode: string | null;
   /** Host: the request is shown in its own always-on-top window (not in the main one). */
   approvalInWindow: boolean;
+  /** Host, awaiting approval: the viewer can also enter the access password. */
+  passwordPossible: boolean;
+  /** Host: the access password opened this session; nobody here accepted it. */
+  byPassword: boolean;
   /** Host: the viewer's Tez Connect version from its hello; null until it arrives. */
   peerAppVersion: string | null;
   /** Host: files can go both ways while control is allowed (setting on, the viewer takes files). */
@@ -338,7 +343,9 @@ export interface HostStats {
   path: string | null;
 }
 
-export type ViewerFailure = "noDirectPath" | "connectionLost" | "setup";
+export type ViewerFailure = "noDirectPath" | "connectionLost" | "setup" | AccessRefusal;
+/** Why the host refused an open request (src-tauri/src/input/protocol.rs `Refusal`). */
+export type AccessRefusal = "declined" | "timeout" | "wrongPassword";
 export type ConnectionType = "direct" | "relay" | "unknown";
 export type ViewerReport =
   | { state: "connected"; connectionType: ConnectionType }
