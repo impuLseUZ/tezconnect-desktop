@@ -443,8 +443,15 @@ async fn negotiate(
                 message,
             }))) => {
                 tracing::warn!(?reason, "viewer connection failed: {message}");
-                bye(channel, ByeReason::Error).await;
+                let refused = matches!(
+                    reason,
+                    ViewerFailure::Declined | ViewerFailure::Timeout | ViewerFailure::WrongPassword
+                );
+                bye(channel, if refused { ByeReason::Ended } else { ByeReason::Error }).await;
                 return match reason {
+                    ViewerFailure::Declined => SessionEnd::Declined,
+                    ViewerFailure::Timeout => SessionEnd::Timeout,
+                    ViewerFailure::WrongPassword => SessionEnd::WrongPassword,
                     _ if connected => SessionEnd::ConnectionLost,
                     ViewerFailure::ConnectionLost => SessionEnd::ConnectionLost,
                     ViewerFailure::NoDirectPath => SessionEnd::NoDirectPath,

@@ -15,6 +15,7 @@ import { LogsPage } from "@/pages/LogsPage";
 import { PreviewPage } from "@/pages/PreviewPage";
 import { SessionPage } from "@/pages/SessionPage";
 import { ApprovalWindow, IncomingRequestDialog } from "@/components/session/IncomingRequestDialog";
+import { SessionIndicator } from "@/components/session/SessionIndicator";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -42,8 +43,8 @@ function Splash({ error, onRetry }: { error?: string | null; onRetry?: () => voi
   );
 }
 
-/** This webview is the separate request window (opened at `#/approval`). */
-const isApprovalWindow = window.location.hash.startsWith("#/approval");
+/** This webview is one of the small windows: the request or the session bar. */
+const isSmallWindow = /^#\/(approval|indicator)/.test(window.location.hash);
 
 export function App() {
   const { phase, error, retry } = useBootstrap();
@@ -70,8 +71,10 @@ export function App() {
             <Route path="session" element={<SessionPage />} />
             {/* The separate always-on-top window for an incoming request. */}
             <Route path="approval" element={<ApprovalWindow />} />
+            {/* The bar on top of everything while a session opened by the password runs. */}
+            <Route path="indicator" element={<SessionIndicator />} />
           </Routes>
-          {!isApprovalWindow && <IncomingRequestDialog />}
+          {!isSmallWindow && <IncomingRequestDialog />}
         </HashRouter>
       ) : (
         <Splash error={phase === "error" ? error : null} onRetry={() => void retry()} />

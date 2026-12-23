@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { KeysMenu } from "@/components/session/KeysMenu";
 import { MonitorPicker } from "@/components/session/MonitorPicker";
+import { PasswordPrompt } from "@/components/session/PasswordPrompt";
 import { TransfersPanel } from "@/components/session/TransfersPanel";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -258,7 +259,7 @@ function SignalBars({ level }: { level: Quality }) {
 
 function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const { t } = useTranslation();
-  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge, filesAllowed, transfers, lastSaved, monitors, monitor } =
+  const { stream, stats, controlAllowed, inputRefused, peerVersion, peerMac, clipboardTooLarge, filesAllowed, transfers, lastSaved, monitors, monitor, password, passwordChecking } =
     useViewerConnection();
   const peerMacRef = useRef(peerMac);
   peerMacRef.current = peerMac;
@@ -614,7 +615,19 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
               : undefined
           }
         />
-        {!hasPicture && (
+        {password && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-stage">
+            <PasswordPrompt
+              question={password}
+              checking={passwordChecking}
+              onSubmit={(value) =>
+                void viewerConnection.submitPassword(value).catch((e: unknown) => toast.error(errorMessage(e)))
+              }
+              onCancel={() => void end()}
+            />
+          </div>
+        )}
+        {!hasPicture && !password && (
           <div className="absolute inset-0 grid place-items-center text-center">
             <div>
               <p className="flex items-center justify-center gap-2 text-[13.5px] font-medium text-white/85">

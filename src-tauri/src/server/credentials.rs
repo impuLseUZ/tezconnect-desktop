@@ -97,7 +97,7 @@ impl CredentialStore {
 
 /// Where the login is kept, per platform. The same JSON either way.
 #[cfg(windows)]
-mod vault {
+pub(crate) mod vault {
     use std::fs;
     use std::io::Write;
     use std::path::Path;
@@ -132,6 +132,13 @@ mod vault {
         Ok(())
     }
 
+    pub fn remove(path: &Path) -> AppResult<()> {
+        match fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
     pub fn set_aside(path: &Path) -> AppResult<()> {
         let backup = path.with_extension(format!("corrupt-{}.dat", now_ms()));
         tracing::warn!("unreadable credentials moved to {}", backup.display());
@@ -143,7 +150,7 @@ mod vault {
 /// An item in the login Keychain (which encrypts it), named after the data profile's
 /// credential path so profiles stay apart.
 #[cfg(target_os = "macos")]
-mod vault {
+pub(crate) mod vault {
     use std::path::Path;
 
     use security_framework::passwords::{delete_generic_password, get_generic_password, set_generic_password};
@@ -174,6 +181,10 @@ mod vault {
         set_generic_password(SERVICE, &account(path), plain).map_err(keychain)
     }
 
+    pub fn remove(path: &Path) -> AppResult<()> {
+        set_aside(path)
+    }
+
     pub fn set_aside(path: &Path) -> AppResult<()> {
         match delete_generic_password(SERVICE, &account(path)) {
             Ok(()) => Ok(()),
@@ -185,7 +196,7 @@ mod vault {
 
 /// Other platforms have no protected store yet: the device cannot keep a login.
 #[cfg(not(any(windows, target_os = "macos")))]
-mod vault {
+pub(crate) mod vault {
     use std::path::Path;
 
     use crate::error::{AppError, AppResult};
@@ -200,6 +211,10 @@ mod vault {
 
     pub fn store(_path: &Path, _plain: &[u8]) -> AppResult<()> {
         Err(unsupported())
+    }
+
+    pub fn remove(_path: &Path) -> AppResult<()> {
+        Ok(())
     }
 
     pub fn set_aside(_path: &Path) -> AppResult<()> {

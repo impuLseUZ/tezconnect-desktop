@@ -47,6 +47,10 @@ impl AppPaths {
     pub fn history_file(&self) -> PathBuf {
         self.data_dir.join("history.json")
     }
+    /// What is kept of the access password (encrypted like the login).
+    pub fn access_password_file(&self) -> PathBuf {
+        self.data_dir.join("access-password.dat")
+    }
     /// DPAPI-encrypted login on the server (refresh token).
     pub fn server_credentials_file(&self) -> PathBuf {
         self.data_dir.join("server-credentials.dat")

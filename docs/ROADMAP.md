@@ -23,7 +23,7 @@
 - Colour signalling for the software encoder (it ignores BT.709 VUI hints; hardware encoders write them)
 - DXGI Desktop Duplication fallback for systems where WGC is unavailable
 - Backend API: accounts, address book, authorization
-- Unattended access with a password (stored only as an Argon2id hash)
+- [x] Access by password, without anyone at the computer; off by default, never stored or sent as text ([SECURITY.md](SECURITY.md))
 - Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
 - [x] Win key and system shortcuts sent from a Windows viewer (low-level keyboard hook), shortcuts menu in the session ([INPUT.md](INPUT.md))
 - Pause/Break and browser/launcher keys

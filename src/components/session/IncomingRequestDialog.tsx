@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertDialog as AD } from "radix-ui";
-import { Eye, MonitorUp, MousePointer2 } from "lucide-react";
+import { Eye, KeyRound, MonitorUp, MousePointer2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -74,7 +74,7 @@ function RequestBody({ pending, variant }: { pending: SessionSnapshot; variant: 
   const allowControl = controlChoice?.id === pending.id ? controlChoice.allow : controlByDefault;
   const deadline = pending.decisionDeadlineMs ?? pending.createdAtMs + APPROVAL_MS;
   const leftMs = Math.max(0, deadline - now);
-  const share = Math.min(1, leftMs / APPROVAL_MS);
+  const share = Math.min(1, leftMs / Math.max(1, deadline - pending.createdAtMs));
   const name = pending.peer.name ?? t("session.request.unknownName");
 
   useEffect(() => {
@@ -132,6 +132,12 @@ function RequestBody({ pending, variant }: { pending: SessionSnapshot; variant: 
               <Eye className="mt-px size-4 shrink-0 text-foreground/70" aria-hidden />
               {t("session.request.sees")}
             </li>
+            {pending.passwordPossible && (
+              <li className="flex gap-2.5">
+                <KeyRound className="mt-px size-4 shrink-0 text-foreground/70" aria-hidden />
+                {t("session.request.password")}
+              </li>
+            )}
           </ul>
         </AD.Description>
         <label className="mt-3 flex cursor-pointer gap-2.5 rounded-md border border-border px-3 py-2.5 text-[13px] leading-snug has-[:focus-visible]:border-accent">

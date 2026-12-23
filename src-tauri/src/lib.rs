@@ -9,7 +9,7 @@
 //! - `input`    — remote control: input protocol, key and position mapping, SendInput
 //! - `media`    — capture → encode pipeline on its own thread
 //! - `network`  — LAN availability
-//! - `security` — session verification code, limits on incoming requests
+//! - `security` — session verification code, access password, limits on incoming requests
 //! - `server`   — Tez Connect server: registration, login, signaling WebSocket
 //! - `session`  — remote sessions (host/viewer), approval, history
 //! - `signaling`— LAN TCP signaling and mDNS discovery
@@ -76,6 +76,10 @@ pub fn run() {
         })
         .on_window_event(app::window::on_event)
         .invoke_handler(tauri::generate_handler![
+            commands::access::get_password_access,
+            commands::access::set_access_password,
+            commands::access::turn_off_password_access,
+            commands::access::prove_password,
             commands::app::get_app_info,
             commands::app::open_log_dir,
             commands::app::pick_log_dir,

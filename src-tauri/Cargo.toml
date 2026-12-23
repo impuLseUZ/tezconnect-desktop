@@ -13,6 +13,8 @@ name = "nexdesk_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
+# Slow hashing of the access password (Argon2id).
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc"] }
 futures-util = "0.3"
 gethostname = "1.1.0"
 hmac = "0.13.0"
@@ -104,3 +106,10 @@ features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ]
+
+# Without optimization the password hash takes seconds in development builds.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

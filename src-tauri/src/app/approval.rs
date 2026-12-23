@@ -10,11 +10,14 @@ use super::window::MAIN_WINDOW;
 
 pub const APPROVAL_WINDOW: &str = "approval";
 const WIDTH: f64 = 440.0;
-const HEIGHT: f64 = 400.0;
+const HEIGHT: f64 = 436.0;
+/// With the line about the access password.
+const HEIGHT_WITH_PASSWORD: f64 = 484.0;
 
 /// Opens (or brings forward) the request window. False if it could not be created; the
 /// main window then shows the request instead.
-pub fn open(app: &AppHandle, title: &str) -> bool {
+pub fn open(app: &AppHandle, title: &str, password_possible: bool) -> bool {
+    let height = if password_possible { HEIGHT_WITH_PASSWORD } else { HEIGHT };
     if let Some(window) = app.get_webview_window(APPROVAL_WINDOW) {
         let _ = window.set_title(title);
         let _ = window.show();
@@ -25,7 +28,7 @@ pub fn open(app: &AppHandle, title: &str) -> bool {
         // The page is the same app; this routes it to the request view before it loads.
         .initialization_script("if (!location.hash.startsWith('#/approval')) location.hash = '#/approval';")
         .title(title)
-        .inner_size(WIDTH, HEIGHT)
+        .inner_size(WIDTH, height)
         .resizable(false)
         .maximizable(false)
         .minimizable(false)
@@ -60,7 +63,7 @@ pub fn close(app: &AppHandle) {
     }
 }
 
-fn main_window_browser_args(app: &AppHandle) -> Option<String> {
+pub(super) fn main_window_browser_args(app: &AppHandle) -> Option<String> {
     app.config()
         .app
         .windows

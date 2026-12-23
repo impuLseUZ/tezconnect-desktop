@@ -8,6 +8,7 @@
 
 mod control;
 mod files;
+pub(crate) mod gate;
 pub mod host;
 mod summary;
 pub mod listener;
@@ -83,6 +84,8 @@ pub enum SessionEnd {
     RemoteEnded,
     /// The person at the host declined.
     Declined,
+    /// The access password was wrong too often.
+    WrongPassword,
     /// No decision within the approval time.
     Timeout,
     /// The host already had a session or request.
@@ -161,6 +164,7 @@ impl SessionEnd {
             | SessionEnd::Cancelled
             | SessionEnd::Timeout => SessionOutcome::Cancelled,
             SessionEnd::Declined
+            | SessionEnd::WrongPassword
             | SessionEnd::Busy
             | SessionEnd::WrongId
             | SessionEnd::Incompatible
@@ -228,6 +232,10 @@ pub struct SessionSnapshot {
     pub verification_code: Option<String>,
     /// Host: the request is shown in its own always-on-top window.
     pub approval_in_window: bool,
+    /// Host, while awaiting approval: the viewer can also enter the access password.
+    pub password_possible: bool,
+    /// Host: the access password opened this session; nobody here accepted it.
+    pub by_password: bool,
     /// Host: the viewer's Tez Connect version from its hello on the input channel;
     /// `None` until it arrives (versions before 0.2.0 send none).
     pub peer_app_version: Option<String>,
@@ -332,6 +340,12 @@ pub enum ViewerFailure {
     ConnectionLost,
     /// Applying the offer or creating the answer failed.
     Setup,
+    /// The host refused: the person there declined, …
+    Declined,
+    /// … nobody answered in time, …
+    Timeout,
+    /// … or the access password was wrong too often.
+    WrongPassword,
 }
 
 /// UI → session task.
@@ -375,6 +389,8 @@ pub struct LanService {
 
 struct Active {
     snapshot: SessionSnapshot,
+    /// Names the encrypted connection ([`crate::security::channel_id`]), once known.
+    channel: Option<[u8; 32]>,
     commands: mpsc::UnboundedSender<SessionCommand>,
 }
 
@@ -471,6 +487,8 @@ impl SessionManager {
             control_allowed: false,
             verification_code: None,
             approval_in_window: false,
+            password_possible: false,
+            by_password: false,
             peer_app_version: None,
             files_available: false,
             monitors: Vec::new(),
@@ -479,6 +497,7 @@ impl SessionManager {
         };
         inner.active = Some(Active {
             snapshot: snapshot.clone(),
+            channel: None,
             commands,
         });
         drop(inner);
@@ -503,6 +522,20 @@ impl SessionManager {
             }
         };
         self.emit(&snapshot);
+    }
+
+    /// Both sides' certificates are known: what proofs of the password are bound to.
+    pub(crate) fn set_channel(&self, id: Uuid, channel: Option<[u8; 32]>) {
+        if let Ok(mut inner) = sync::lock(&self.inner)
+            && let Some(active) = inner.active.as_mut().filter(|a| a.snapshot.id == id)
+        {
+            active.channel = channel;
+        }
+    }
+
+    pub(crate) fn channel(&self, id: Uuid) -> Option<[u8; 32]> {
+        let inner = sync::lock(&self.inner).ok()?;
+        inner.active.as_ref().filter(|a| a.snapshot.id == id)?.channel
     }
 
     pub(crate) fn phase(&self, id: Uuid, phase: Phase) {

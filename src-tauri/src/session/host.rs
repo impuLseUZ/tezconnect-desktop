@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::{
     HostStats, Incoming, PeerInfo, Phase, Role, SessionCommand, SessionEnd, SessionManager,
+    SessionSnapshot,
     local_name, next,
 };
 use crate::app::approval::{self, ApprovalWindowGuard};
@@ -38,14 +39,17 @@ use crate::signaling::{
 };
 use crate::state::AppState;
 use crate::storage::settings::VideoQuality;
+use crate::security::password::Verifier;
 use crate::utils::sync;
 use crate::utils::time::now_ms;
 use super::control::Control;
 use super::files::{HostFiles, Out};
+use super::gate::{Access, Checked, GATE_TIMEOUT, Gate, unhex};
 use super::summary::SummaryWindow;
 use crate::files::{FILES_FEATURE, TransfersUpdate};
 use crate::capture::MonitorInfo;
-use crate::input::protocol::{CLIPBOARD_FEATURE, MAX_MONITORS, MONITORS_FEATURE};
+use crate::input::protocol::{CLIPBOARD_FEATURE, MAX_MONITORS, MONITORS_FEATURE, PASSWORD_FEATURE};
+use crate::security::access::PasswordAccess;
 use crate::input::{HostMessage, Rect, SharedMonitor};
 use crate::webrtc::{BitrateController, HostPeer, NetStats, PeerEvent, PeerOptions};
 
@@ -155,6 +159,11 @@ async fn host(app: AppHandle, channel: SignalingChannel, peer: PeerInfo, approva
         reject(channel, RejectReason::Disabled).await;
         return;
     }
+    // Wrong passwords are counted by what the other side cannot choose freely: its
+    // address on the LAN, its ID through the server.
+    let peer_key = peer.address.clone().or_else(|| peer.remote_id.map(|id| id.to_string()));
+    let verifier = peer_key.as_deref().and_then(|key| app.state::<PasswordAccess>().for_peer(key));
+    let approval = if verifier.is_some() { GATE_TIMEOUT } else { approval };
     let manager = app.state::<SessionManager>();
     let (tx, mut commands) = mpsc::unbounded_channel();
     let id = match manager.begin(Role::Host, Phase::AwaitingApproval, peer, tx) {
@@ -175,14 +184,17 @@ async fn host(app: AppHandle, channel: SignalingChannel, peer: PeerInfo, approva
     manager.update(id, |s| {
         s.decision_deadline_ms = Some(deadline_ms);
         s.via_server = via_server;
+        s.password_possible = verifier.is_some();
     });
-    if approval::open(&app, crate::app::texts::current(&app).request_window) {
+    if approval::open(&app, crate::app::texts::current(&app).request_window, verifier.is_some()) {
         manager.update(id, |s| s.approval_in_window = true);
     } else {
         attract_attention(&app);
     }
 
-    let end = run(&app, id, channel, &mut commands, approval).await;
+    let password = verifier.zip(peer_key);
+    let end = run(&app, id, channel, &mut commands, approval, password).await;
+    crate::app::indicator::close(&app);
     manager.finish(id, end);
 }
 
@@ -211,50 +223,37 @@ async fn run(
     mut channel: SignalingChannel,
     commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
     approval: Duration,
+    password: Option<(Verifier, String)>,
 ) -> SessionEnd {
     // 1. Approval by the person at this computer. The request window closes when this
     // step ends, whichever way.
     let approval_window = ApprovalWindowGuard::new(app);
     let deadline = Instant::now() + approval;
-    let allow_control = loop {
-        match next(&mut channel, commands, deadline).await {
-            Incoming::Command(Some(SessionCommand::Respond {
-                accept: true,
-                allow_control,
-            })) => break allow_control,
-            Incoming::Command(
-                Some(SessionCommand::Respond { accept: false, .. } | SessionCommand::End) | None,
-            ) => {
-                reject(channel, RejectReason::Declined).await;
-                return SessionEnd::Declined;
-            }
-            Incoming::Command(Some(_)) => {}
-            Incoming::Signal(None | Some(SignalMessage::Bye { .. })) => {
-                return SessionEnd::Cancelled;
-            }
-            // The server ended the request (e.g. its own accept timeout).
-            Incoming::Signal(Some(SignalMessage::Reject { reason })) => {
-                return SessionEnd::from_reject(reason);
-            }
-            Incoming::Signal(Some(SignalMessage::Ended(end))) => return end,
-            Incoming::Signal(Some(other)) => {
-                tracing::debug!(kind = other.kind(), "ignoring message before approval");
-            }
-            Incoming::Deadline => {
-                reject(channel, RejectReason::Timeout).await;
-                return SessionEnd::Timeout;
-            }
+    let mut access = match password {
+        // The connection is set up first; the gate then waits for the password or for
+        // the person here.
+        Some((verifier, peer)) => {
+            tracing::info!("access by password is on: the request can also be opened with it");
+            Access::Open(Box::new(Gate::new(verifier, peer, Some(approval_window))))
         }
+        None => match approve(&mut channel, commands, deadline).await {
+            Ok(control) => {
+                drop(approval_window);
+                Access::Granted { control }
+            }
+            Err((reason, end)) => {
+                if let Some(reason) = reason {
+                    reject(channel, reason).await;
+                }
+                return end;
+            }
+        },
     };
 
-    drop(approval_window);
     let manager = app.state::<SessionManager>();
-    manager.update(id, |s| {
-        s.phase = Phase::Negotiating;
-        s.decision_deadline_ms = None;
-        s.control_allowed = allow_control;
-        s.approval_in_window = false;
-    });
+    if let Access::Granted { control } = access {
+        manager.update(id, |s| accepted(s, control, false));
+    }
     let state = app.state::<AppState>();
     let accept = SignalMessage::Accept {
         remote_id: state.remote_id(),
@@ -267,22 +266,81 @@ async fn run(
 
     // 2. Through the server: wait for this side's STUN/TURN servers.
     let ice = if channel.via_server() {
-        match ice_servers(&mut channel, commands).await {
+        let mut answer = None;
+        let ice = match ice_servers(&mut channel, commands, &mut answer).await {
             Ok(ice) => ice,
             Err(end) => return end,
+        };
+        // The person here was quicker than the connection.
+        match (answer, &access) {
+            (Some((true, control)), Access::Open(_)) => {
+                access = Access::Granted { control };
+                manager.update(id, |s| accepted(s, control, false));
+            }
+            (Some((false, _)), Access::Open(_)) => {
+                bye(&channel, ByeReason::Ended).await;
+                return SessionEnd::Declined;
+            }
+            _ => {}
         }
+        ice
     } else {
         Vec::new()
     };
 
     // 3. WebRTC and media.
-    stream(app, id, channel, commands, &ice, accepted_at, allow_control).await
+    stream(app, id, channel, commands, &ice, accepted_at, access).await
 }
 
-/// Server: the reply to `session.accept` carries this device's ICE servers.
+/// The request was accepted, by the person here or by the password.
+fn accepted(s: &mut SessionSnapshot, control: bool, by_password: bool) {
+    s.phase = Phase::Negotiating;
+    s.decision_deadline_ms = None;
+    s.control_allowed = control;
+    s.approval_in_window = false;
+    s.password_possible = false;
+    s.by_password = by_password;
+}
+
+/// Waits for the person here: whether they allow control, or how the request ended and
+/// what to tell the viewer about it.
+async fn approve(
+    channel: &mut SignalingChannel,
+    commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+    deadline: Instant,
+) -> Result<bool, (Option<RejectReason>, SessionEnd)> {
+    loop {
+        match next(channel, commands, deadline).await {
+            Incoming::Command(Some(SessionCommand::Respond {
+                accept: true,
+                allow_control,
+            })) => return Ok(allow_control),
+            Incoming::Command(
+                Some(SessionCommand::Respond { accept: false, .. } | SessionCommand::End) | None,
+            ) => return Err((Some(RejectReason::Declined), SessionEnd::Declined)),
+            Incoming::Command(Some(_)) => {}
+            Incoming::Signal(None | Some(SignalMessage::Bye { .. })) => {
+                return Err((None, SessionEnd::Cancelled));
+            }
+            // The server ended the request (e.g. its own accept timeout).
+            Incoming::Signal(Some(SignalMessage::Reject { reason })) => {
+                return Err((None, SessionEnd::from_reject(reason)));
+            }
+            Incoming::Signal(Some(SignalMessage::Ended(end))) => return Err((None, end)),
+            Incoming::Signal(Some(other)) => {
+                tracing::debug!(kind = other.kind(), "ignoring message before approval");
+            }
+            Incoming::Deadline => return Err((Some(RejectReason::Timeout), SessionEnd::Timeout)),
+        }
+    }
+}
+
+/// Server: the reply to `session.accept` carries this device's ICE servers. `answer`: what
+/// the person here decided meanwhile, if the request was still open (accept, control).
 async fn ice_servers(
     channel: &mut SignalingChannel,
     commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+    answer: &mut Option<(bool, bool)>,
 ) -> Result<Vec<IceServer>, SessionEnd> {
     let deadline = Instant::now() + ICE_SERVERS_TIMEOUT;
     loop {
@@ -299,6 +357,9 @@ async fn ice_servers(
             Incoming::Command(Some(SessionCommand::End) | None) => {
                 bye(channel, ByeReason::Ended).await;
                 return Err(SessionEnd::LocalEnded);
+            }
+            Incoming::Command(Some(SessionCommand::Respond { accept, allow_control })) => {
+                *answer = Some((accept, allow_control));
             }
             Incoming::Command(Some(_)) => {}
             Incoming::Deadline => {
@@ -410,6 +471,12 @@ struct Streaming {
     viewer_picks_monitor: bool,
     /// Statistics reports until the monitors are listed again.
     monitors_due: u32,
+    /// The WebRTC connection came up at least once.
+    connected: bool,
+    /// The request is still open: a password or the person here decides.
+    gate: Option<Box<Gate>>,
+    /// The viewer said in its hello that it can answer the password question.
+    viewer_takes_password: bool,
 }
 
 impl Streaming {
@@ -417,7 +484,11 @@ impl Streaming {
         for event in events {
             match event {
                 PeerEvent::Connected => {
-                    if let Some(end) = self.start_pipeline() {
+                    self.connected = true;
+                    self.deadline = None;
+                    if self.gate.is_some() {
+                        tracing::info!("viewer connected; waiting for the password or for the person here");
+                    } else if let Some(end) = self.start_pipeline() {
                         return Some(end);
                     }
                 }
@@ -479,10 +550,16 @@ impl Streaming {
                             s.files_available = files_available;
                         });
                         self.viewer_picks_monitor = hello.features.iter().any(|f| f == MONITORS_FEATURE);
+                        self.viewer_takes_password = hello.features.iter().any(|f| f == PASSWORD_FEATURE);
                         self.update_clipboard();
-                        if let Some(end) = self.update_files().or_else(|| self.send_monitors()) {
+                        if let Some(end) = self.update_files().or_else(|| self.send_monitors()).or_else(|| self.ask_password()) {
                             return Some(end);
                         }
+                    }
+                    if let Some(proof) = reply.proof
+                        && let Some(end) = self.check_password(&proof)
+                    {
+                        return Some(end);
                     }
                     if let Some(index) = reply.monitor {
                         self.show_monitor(index, "the viewer");
@@ -533,9 +610,66 @@ impl Streaming {
         None
     }
 
+    /// Asks the viewer for the password while the request is open.
+    fn ask_password(&mut self) -> Option<SessionEnd> {
+        if !self.viewer_takes_password {
+            return None;
+        }
+        let access = self.app.state::<PasswordAccess>();
+        let question = self.gate.as_mut().filter(|g| g.refused.is_none())?.ask(&access);
+        self.send_to_viewer(&question)
+    }
+
+    fn check_password(&mut self, proof: &str) -> Option<SessionEnd> {
+        let proof = unhex(proof)?;
+        let channel = self.app.state::<SessionManager>().channel(self.id);
+        let checked = self.gate.as_mut()?.check(&self.app.state::<PasswordAccess>(), &proof, channel);
+        match checked {
+            Checked::Right => self.open_gate(true, true),
+            Checked::Again(question) => self.send_to_viewer(&question),
+            Checked::Refused => self.refuse(SessionEnd::WrongPassword),
+            Checked::Ignored => None,
+        }
+    }
+
+    /// The person here answered the request. Ignored once it was decided.
+    fn respond(&mut self, accept: bool, control: bool) -> Option<SessionEnd> {
+        if self.gate.as_ref().is_none_or(|g| g.refused.is_some()) {
+            return None;
+        }
+        if accept { self.open_gate(control, false) } else { self.refuse(SessionEnd::Declined) }
+    }
+
+    /// The viewer may see this screen from now on (and control it with `control`).
+    fn open_gate(&mut self, control: bool, by_password: bool) -> Option<SessionEnd> {
+        self.gate = None;
+        self.control.allowed = control;
+        self.app.state::<SessionManager>().update(self.id, |s| accepted(s, control, by_password));
+        if by_password {
+            tracing::info!("the access password is right: the session starts");
+            crate::app::indicator::open(&self.app);
+        }
+        let granted = if self.viewer_takes_password { self.send_to_viewer(&HostMessage::AccessGranted) } else { None };
+        granted
+            .or_else(|| self.send_control_state())
+            .or_else(|| if self.connected { self.start_pipeline() } else { None })
+    }
+
+    /// Refuses the open request. A viewer that understands it is told why and leaves by
+    /// itself; the session ends then, or shortly after.
+    fn refuse(&mut self, end: SessionEnd) -> Option<SessionEnd> {
+        let told = self.connected && self.viewer_takes_password;
+        let gate = self.gate.as_mut().filter(|_| told);
+        let Some(gate) = gate else { return Some(end) };
+        let message = gate.refuse(end);
+        // Nothing left to answer here, not even in the main window.
+        self.app.state::<SessionManager>().update(self.id, |s| s.approval_in_window = true);
+        self.send_to_viewer(&message)
+    }
+
     /// The person here allowed or withdrew mouse and keyboard control.
     fn set_control(&mut self, allowed: bool) -> Option<SessionEnd> {
-        if self.control.allowed == allowed {
+        if self.control.allowed == allowed || self.gate.is_some() {
             return None;
         }
         self.control.allowed = allowed;
@@ -839,7 +973,7 @@ async fn stream(
     commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
     ice: &[IceServer],
     accepted_at: Instant,
-    allow_control: bool,
+    access: Access,
 ) -> SessionEnd {
     let via_server = channel.via_server();
     let lan_ips: Vec<IpAddr> = NetworkStatus::detect()
@@ -905,6 +1039,10 @@ async fn stream(
     let (files, mut saved_rx) = HostFiles::new(received_dir);
     let (media_tx, mut media_rx) = mpsc::channel::<MediaMsg>(MEDIA_QUEUE);
     let (copied_tx, mut copied_rx) = mpsc::unbounded_channel::<Copied>();
+    let (allow_control, gate) = match access {
+        Access::Granted { control } => (control, None),
+        Access::Open(gate) => (false, Some(gate)),
+    };
     let mut s = Streaming {
         app: app.clone(),
         id,
@@ -936,6 +1074,9 @@ async fn stream(
         monitor: None,
         viewer_picks_monitor: false,
         monitors_due: MONITORS_EVERY_STATS,
+        connected: false,
+        gate,
+        viewer_takes_password: false,
     };
     let mut answered = false;
     // Viewer candidates that arrived before its answer (server only).
@@ -970,6 +1111,7 @@ async fn stream(
             .as_ref()
             .map(|(t, _)| *t)
             .unwrap_or_else(|| Instant::now() + far_future);
+        let gate_due = s.gate.as_ref().map(|g| g.deadline);
         let renew_due = renew_at.unwrap_or_else(|| Instant::now() + far_future);
         let can_renew = renew_at.is_some() && renewal.is_none() && server_session.is_some();
 
@@ -977,6 +1119,7 @@ async fn stream(
             biased;
             command = commands.recv() => match command {
                 Some(SessionCommand::End) | None => Some(SessionEnd::LocalEnded),
+                Some(SessionCommand::Respond { accept, allow_control }) => s.respond(accept, allow_control),
                 Some(SessionCommand::SetControl(allowed)) => s.set_control(allowed),
                 Some(SessionCommand::SetMonitor(index)) => {
                     s.show_monitor(index, "the person here");
@@ -999,7 +1142,7 @@ async fn stream(
                     tracing::info!(count = candidates.len(), ?candidates, "viewer answer received");
                     publish_verification_code(app, id, &first_offer, &sdp);
                     let now = Instant::now();
-                    s.deadline = Some(if s.pipeline.is_some() {
+                    s.deadline = Some(if s.connected {
                         // A restart of a session that was already connected.
                         (now + ATTEMPT_TIMEOUT, SessionEnd::ConnectionLost)
                     } else if via_server {
@@ -1029,7 +1172,8 @@ async fn stream(
                 }
                 Some(SignalMessage::Bye { .. }) => {
                     ended_remotely = true;
-                    Some(SessionEnd::RemoteEnded)
+                    // A refused viewer leaves; the reason stays.
+                    Some(s.gate.as_mut().and_then(|g| g.refused.take()).unwrap_or(SessionEnd::RemoteEnded))
                 }
                 Some(SignalMessage::Ended(end)) => {
                     ended_remotely = true;
@@ -1066,7 +1210,7 @@ async fn stream(
             _ = tokio::time::sleep_until(phase_deadline), if has_deadline => {
                 let Some((_, end)) = s.deadline.take() else { continue };
                 let now = Instant::now();
-                let connected_before = s.pipeline.is_some();
+                let connected_before = s.connected;
                 let retryable = matches!(end, SessionEnd::NoDirectPath | SessionEnd::ConnectionLost);
                 let time_left = connected_before || now + RESTART_MIN_LEFT <= negotiation_end;
                 if retryable && restarts_left > 0 && time_left {
@@ -1080,6 +1224,12 @@ async fn stream(
                     restart(&mut s, false, &mut answered, &mut early_candidates)
                 } else {
                     Some(end)
+                }
+            }
+            _ = tokio::time::sleep_until(gate_due.unwrap_or_else(|| Instant::now() + far_future)), if gate_due.is_some() => {
+                match s.gate.as_mut().and_then(|g| g.refused.take()) {
+                    Some(end) => Some(end),
+                    None => s.refuse(SessionEnd::Timeout),
                 }
             }
             _ = tokio::time::sleep_until(renew_due), if can_renew => {
@@ -1143,7 +1293,7 @@ async fn stream(
     // waiting for a timeout.
     if !ended_remotely && !matches!(end, SessionEnd::RemoteEnded) {
         let reason = match &end {
-            SessionEnd::LocalEnded => ByeReason::Ended,
+            SessionEnd::LocalEnded | SessionEnd::Declined | SessionEnd::Timeout | SessionEnd::WrongPassword => ByeReason::Ended,
             _ => ByeReason::Error,
         };
         channel.close_with(SignalMessage::Bye { reason }).await;
@@ -1158,6 +1308,7 @@ pub(super) fn publish_verification_code(app: &AppHandle, id: Uuid, offer: &str, 
         return;
     };
     let manager = app.state::<SessionManager>();
+    manager.set_channel(id, crate::security::channel_id(offer, answer));
     let mut changed = false;
     manager.update(id, |s| {
         changed = s.verification_code.as_deref() != Some(code.as_str());

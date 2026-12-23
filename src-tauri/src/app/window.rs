@@ -27,6 +27,11 @@ pub fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             decline_pending(window);
             return;
         }
+        if window.label() == super::indicator::INDICATOR_WINDOW {
+            // It goes away with the session, not before.
+            api.prevent_close();
+            return;
+        }
         if window.label() != MAIN_WINDOW {
             return;
         }

@@ -1,7 +1,8 @@
 import { FileTransfers, type Outgoing } from "@/lib/fileTransfer";
-import { FILES_FEATURE, MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type ViewerStats } from "@/lib/viewerPeer";
+import { FILES_FEATURE, MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type PasswordQuestion, type ViewerStats } from "@/lib/viewerPeer";
 import { MinuteSummary } from "@/lib/minuteSummary";
 import { appVersion, FEATURES } from "@/lib/version";
+import { accessService } from "@/services/access";
 import { appService } from "@/services/app";
 import { clipboardService, type Copied } from "@/services/clipboard";
 import { filesService } from "@/services/files";
@@ -50,6 +51,10 @@ export interface ViewerConnectionState {
   monitors: SharedMonitor[];
   /** Which of `monitors` is shown. */
   monitor: number | null;
+  /** The host waits for its access password (or for the person there); null otherwise. */
+  password: PasswordQuestion | null;
+  /** The password entered is being checked. */
+  passwordChecking: boolean;
 }
 
 const EMPTY: ViewerConnectionState = {
@@ -69,6 +74,8 @@ const EMPTY: ViewerConnectionState = {
   lastSaved: null,
   monitors: [],
   monitor: null,
+  password: null,
+  passwordChecking: false,
 };
 
 /** This computer's "file transfer" setting. */
@@ -119,6 +126,24 @@ class ViewerConnection {
   /** Asks the host to show another of its monitors; it answers with the new `monitor`. */
   showMonitor = (index: number) => {
     if (index < this.state.monitors.length) this.sendInput({ t: "monitor", index });
+  };
+
+  /**
+   * Answers the host's question. The password goes to the Rust core, which makes a proof
+   * of it; only that proof is sent. Rejects if it could not be made.
+   */
+  submitPassword = async (password: string) => {
+    const { sessionId, password: question, passwordChecking } = this.state;
+    const peer = this.peer;
+    if (!sessionId || !question || !peer || passwordChecking) return;
+    this.set({ passwordChecking: true });
+    try {
+      const proof = await accessService.prove(sessionId, password, question.salt, question.nonce);
+      if (this.peer === peer) peer.sendInput({ t: "password", proof });
+    } catch (e) {
+      if (this.peer === peer) this.set({ passwordChecking: false });
+      throw e;
+    }
   };
 
   /** Files picked or dropped here, for the host (ignored while transfer is off). */
@@ -324,6 +349,13 @@ class ViewerConnection {
           onMonitors: (monitors, monitor) => {
             if (this.state.sessionId === sessionId) this.set({ monitors, monitor });
           },
+          onPasswordWanted: (password) => {
+            if (this.state.sessionId === sessionId) this.set({ password, passwordChecking: false });
+          },
+          onAccessGranted: () => {
+            if (this.state.sessionId === sessionId) this.set({ password: null, passwordChecking: false });
+          },
+          onAccessRefused: (reason) => this.fail(sessionId, reason, "the host refused the request"),
           onInputRefused: () => {
             if (this.state.sessionId !== sessionId) return;
             this.set({ inputRefused: this.state.inputRefused + 1 });

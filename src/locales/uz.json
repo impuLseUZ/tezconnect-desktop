@@ -203,7 +203,9 @@
       "shareClipboard": "Umumiy bufer",
       "shareClipboardHelp": "Boshqarishga ruxsat berilgan paytda bir kompyuterda nusxalangan matnni boshqasiga qoʻyish mumkin, ikkala tomonga ham. Faqat matn, 64 KB gacha. Parol menejeridan nusxalangan parollar uzatilmaydi.",
       "shareFiles": "Fayl almashish",
-      "shareFilesHelp": "Boshqarishga ruxsat berilgan paytda fayllarni ikkala tomonga yuborish mumkin. Qabul qilingan fayllar «Yuklanmalar» ichidagi Tez Connect papkasiga saqlanadi."
+      "shareFilesHelp": "Boshqarishga ruxsat berilgan paytda fayllarni ikkala tomonga yuborish mumkin. Qabul qilingan fayllar «Yuklanmalar» ichidagi Tez Connect papkasiga saqlanadi.",
+      "exceptPassword": "Parol bilan kirishdan tashqari",
+      "confirmHelpPassword": "Soʻrovga shu kompyuterdagi odam yoki toʻgʻri kirish paroli ruxsat beradi. Har qanday seans shu yerda koʻrinib turadi va uni tugatish mumkin."
     },
     "logs": {
       "folder": "Jurnallar papkasi",
@@ -249,6 +251,20 @@
       "address": "Server manzili",
       "addressHelp": "Boshqa serverda bu kompyuterning ID raqami boshqacha boʻladi.",
       "addressSaved": "Server manzili saqlandi. Ulanmoqda…"
+    },
+    "access": {
+      "title": "Parol bilan kirish",
+      "helpOff": "Oʻchirilgan. Parol boʻlsa, oldida hech kim yoʻq paytda ham bu kompyuterga ulanish mumkin: ekranni koʻrish, boshqarish, fayl uzatish.",
+      "helpOn": "Yoqilgan. Parolni bilgan odam ruxsatingizsiz ulanadi va kompyuterni boshqara oladi. Bunday seans vaqtida ekran tepasida «Tugatish» tugmasi bor chiziq koʻrinib turadi.",
+      "set": "Parol oʻrnatish",
+      "change": "Parolni oʻzgartirish",
+      "turnOff": "Oʻchirish",
+      "password": "Yangi parol",
+      "repeat": "Yana bir marta",
+      "rule": "Kamida 8 ta belgi. Boshqa hech qayerda ishlatmagan parolingizni tanlang: u butun kompyuterni ochadi.",
+      "differs": "Parollar bir xil emas.",
+      "saved": "Parol bilan kirish yoqildi",
+      "turnedOff": "Parol bilan kirish oʻchirildi"
     }
   },
   "errors": {
@@ -281,7 +297,8 @@
       "serverUrlInsecure": "Manzil https:// bilan boshlanishi kerak.",
       "newIdNeedsServer": "Yangi IDni Tez Connect serveri beradi. Unga ulanishni kuting va qayta urining.",
       "startupDisabledByUser": "Tez Connectning avtomatik ishga tushishi Vazifalar dispetcherida oʻchirilgan. Uni oʻsha yerda yoqing: Vazifalar dispetcheri → Avtoyuklash ilovalari.",
-      "startupByPolicy": "Avtomatik ishga tushirish tashkilot siyosati bilan taqiqlangan."
+      "startupByPolicy": "Avtomatik ishga tushirish tashkilot siyosati bilan taqiqlangan.",
+      "passwordLength": "Parol 8 tadan 128 tagacha belgidan iborat boʻlishi kerak."
     }
   },
   "preview": {
@@ -338,7 +355,8 @@
       "controlOn": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
       "controlOnClipboard": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
       "controlOnFiles": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi va ikkala tomonga fayl yubora oladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
-      "controlOnBoth": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi va ikkala tomonga fayl yubora oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin."
+      "controlOnBoth": "Ulangan odam sichqoncha va klaviaturangizdan foydalana oladi va ikkala tomonga fayl yubora oladi, nusxalangan matn esa ikkala kompyuter uchun umumiy boʻladi. Oyna tepasidagi paneldagi tugma bilan istalgan vaqtda taqiqlash mumkin.",
+      "password": "Parol bilan kirish yoqilgan: toʻgʻri parol kiritilsa, seans javobingizsiz ham boshlanadi."
     },
     "host": {
       "sharing": "{{who}} ekraningizni koʻrmoqda",
@@ -350,7 +368,9 @@
       "allowControl": "Boshqarishga ruxsat berish",
       "denyControl": "Boshqarishni taqiqlash",
       "controlOnHint": "Sichqoncha va klaviaturangizdan foydalana oladi",
-      "controlOffHint": "Faqat koʻrmoqda, boshqara olmaydi"
+      "controlOffHint": "Faqat koʻrmoqda, boshqara olmaydi",
+      "byPassword": "parol bilan kirdi",
+      "indicatorControl": "{{who}} bu kompyuterni boshqarmoqda"
     },
     "viewer": {
       "eyebrow": "Ulanish",
@@ -527,6 +547,10 @@
       "terminated": {
         "title": "Seansni server yakunladi",
         "hint": "Seans koʻpi bilan 24 soat davom etadi, uni administrator ham yakunlashi mumkin. Kerak boʻlsa, qayta ulaning."
+      },
+      "wrongPassword": {
+        "title": "Parol notoʻgʻri",
+        "hint": "Parol juda koʻp marta notoʻgʻri kiritildi. 15 daqiqa kuting yoki narigi kompyuterdagi odamdan ruxsat soʻrang."
       }
     },
     "quality": {
@@ -543,6 +567,13 @@
       "mineOlder": "Sizda Tez Connect {{mine}}, suhbatdoshda esa {{theirs}}. Dasturni yangilang: baʼzi funksiyalar ishlamasligi mumkin.",
       "theirsOlder": "Suhbatdoshda Tez Connectning eski versiyasi ({{theirs}}, sizda {{mine}}). Undan dasturni yangilashni soʻrang: masalan, boshqarish yoki tekshirish kodi ishlamasligi mumkin.",
       "peer": "Suhbatdosh versiyasi"
+    },
+    "password": {
+      "title": "Kirish parolini kiriting",
+      "hint": "Yoki kuting: narigi kompyuterdagi odam ulanishga oʻzi ruxsat berishi mumkin.",
+      "submit": "Kirish",
+      "wrong_one": "Parol notoʻgʻri. {{count}} ta urinish qoldi.",
+      "wrong_other": "Parol notoʻgʻri. {{count}} ta urinish qoldi."
     }
   },
   "server": {
