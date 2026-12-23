@@ -81,7 +81,8 @@ export type ServerProblem =
   | "superseded"
   | "deleted"
   | "storage"
-  | "invalidAddress";
+  | "invalidAddress"
+  | "clientOutdated";
 
 /** Connection to the Tez Connect server (`server://status`). */
 export interface ServerStatus {
@@ -209,6 +210,7 @@ export type SessionEnd =
   | { kind: "busy" }
   | { kind: "wrongId" }
   | { kind: "incompatible" }
+  | { kind: "peerOutdated" }
   | { kind: "cancelled" }
   | { kind: "notFound" }
   | { kind: "unreachable" }

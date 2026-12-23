@@ -445,6 +445,10 @@
         "title": "Different Tez Connect version",
         "hint": "Update Tez Connect on both computers to the same version."
       },
+      "peerOutdated": {
+        "title": "The other computer has an old version",
+        "hint": "The server no longer accepts it. Ask for Tez Connect to be updated on that computer, then connect again."
+      },
       "cancelled": {
         "title": "Request cancelled",
         "hint": "The connection request was withdrawn."
@@ -540,7 +544,8 @@
       "superseded": "Tez Connect with this ID was started elsewhere, so this copy disconnected. Press Reconnect to use it here.",
       "deleted": "This computer was removed from the server. Press Reconnect to register it again with a new ID.",
       "storage": "The sign-in couldn’t be saved securely on this computer. Details are in the log.",
-      "invalidAddress": "The server address in Settings isn’t valid."
+      "invalidAddress": "The server address in Settings isn’t valid.",
+      "clientOutdated": "This version of Tez Connect is too old for the server. Download the new one from tezconnect.uz."
     }
   },
   "logs": {

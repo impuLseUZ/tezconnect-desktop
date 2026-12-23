@@ -91,6 +91,8 @@ pub enum SessionEnd {
     WrongId,
     /// The other side runs an incompatible NexDesk version.
     Incompatible,
+    /// Viewer: the other computer's version is too old for the server.
+    PeerOutdated,
     /// The viewer withdrew the request before it was accepted.
     Cancelled,
     /// No device with that ID answered on the LAN.
@@ -162,6 +164,7 @@ impl SessionEnd {
             | SessionEnd::Busy
             | SessionEnd::WrongId
             | SessionEnd::Incompatible
+            | SessionEnd::PeerOutdated
             | SessionEnd::IncomingDisabled => SessionOutcome::Rejected,
             SessionEnd::ConnectionLost
             | SessionEnd::DisplayDisconnected

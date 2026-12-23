@@ -65,6 +65,8 @@ pub enum ServerProblem {
     Storage,
     /// The server address in settings is invalid.
     InvalidAddress,
+    /// This version is below the server's minimum: update first.
+    ClientOutdated,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
