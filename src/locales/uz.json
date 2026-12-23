@@ -265,6 +265,8 @@
       "displayGone": "Tanlangan displey endi ulanmagan.",
       "remoteIdDigits": "ID roppa-rosa 9 ta raqamdan iborat.",
       "remoteIdLeadingZero": "ID 0 bilan boshlanmaydi.",
+      "updateSession": "Avval seansni tugating: yangilash Tez Connectni qayta ishga tushiradi.",
+      "noUpdate": "Bu nusxa oʻzini yangilay olmaydi. Yangi versiyani saytdan yuklab oling.",
       "sessionEnded": "Bu seans allaqachon tugagan.",
       "ownId": "Bu shu kompyuterning oʻz IDsi. Boshqa kompyuterda koʻrsatilgan IDni kiriting.",
       "invalidTarget": "9 xonali ID yoki 192.168.1.20 kabi IPv4 manzilni kiriting.",
@@ -592,6 +594,13 @@
     "openFailed": "Yuklab olish sahifasini ochib boʻlmadi",
     "notChecked": "Hali tekshirilmagan.",
     "auto": "Yangilanishlarni avtomatik tekshirish",
-    "autoHelp": "Ishga tushganda va kuniga bir marta Tez Connect tezconnect.uz saytidan yangi versiya chiqqanini soʻraydi. Faqat dastur versiyasi va platforma yuboriladi. Oʻchirilgan boʻlsa, faqat «Tekshirish» tugmasi bosilganda tekshiriladi."
+    "autoHelp": "Ishga tushganda va kuniga bir marta Tez Connect tezconnect.uz saytidan yangi versiya chiqqanini soʻraydi. Faqat dastur versiyasi va platforma yuboriladi. Oʻchirilgan boʻlsa, faqat «Tekshirish» tugmasi bosilganda tekshiriladi.",
+    "install": "Yangilash",
+    "installVersion": "{{version}} versiyasiga yangilash",
+    "downloading": "Yuklanmoqda: {{percent}} %",
+    "installing": "Oʻrnatilmoqda…",
+    "installFailed": "Yangilanish oʻrnatilmadi. Yangi versiyani saytdan yuklab olib, ustidan oʻrnating.",
+    "autoInstall": "Yangilanishlarni avtomatik oʻrnatish",
+    "autoInstallHelp": "Tez Connect oynasi yopiq va seans yoʻq paytda yangi versiya oʻzi oʻrnatiladi. Dastur qayta ishga tushadi, ID va sozlamalar saqlanadi. Faqat bizning imzomiz bor yangilanishlar oʻrnatiladi."
   }
 }

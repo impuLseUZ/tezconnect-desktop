@@ -24,6 +24,10 @@ not make this request.
 This check runs at start and once a day. Turn it off in Settings → About → "Check for updates automatically";
 then the program asks only when you press "Check".
 
+A copy installed on Windows can also download a newer version from the same website and install it, with the same two
+facts in the request. It does so when you press "Update", or by itself while the window is closed; the second is turned
+off in Settings → About → "Install updates automatically".
+
 The installer shows this summary before it installs anything (`src-tauri/installer/NOTICE.txt`).
 
 ## Kept on this computer

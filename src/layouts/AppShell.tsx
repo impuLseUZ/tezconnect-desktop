@@ -5,7 +5,7 @@ import { History, House, ScrollText, Settings2, type LucideIcon } from "lucide-r
 import { Logo } from "@/components/common/Logo";
 import { StatusDot } from "@/components/common/StatusDot";
 import { HostSessionBanner } from "@/components/session/HostSessionBanner";
-import { RequiredUpdateBar, UpdateSidebarNotice } from "@/components/common/UpdateNotice";
+import { RequiredUpdateBar, UpdateFailureToast, UpdateSidebarNotice } from "@/components/common/UpdateNotice";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { appService } from "@/services/app";
@@ -36,6 +36,7 @@ export function AppShell() {
     <div className="flex h-full flex-col">
       <HostSessionBanner />
       <RequiredUpdateBar />
+      <UpdateFailureToast />
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[208px] shrink-0 flex-col px-3 pt-4 pb-3" aria-label={t("nav.primary")}>
           <div className="px-2 pb-5">

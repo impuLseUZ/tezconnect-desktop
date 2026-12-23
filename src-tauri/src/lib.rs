@@ -120,6 +120,7 @@ pub fn run() {
             commands::update::get_update_status,
             commands::update::check_for_updates,
             commands::update::open_update_download,
+            commands::update::install_update,
         ])
         .build(tauri::generate_context!());
 

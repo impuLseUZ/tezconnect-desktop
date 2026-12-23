@@ -2400,6 +2400,7 @@ dependencies = [
  "objc2-video-toolbox",
  "rand 0.10.4",
  "reqwest 0.12.28",
+ "ring",
  "rustls",
  "security-framework",
  "serde",

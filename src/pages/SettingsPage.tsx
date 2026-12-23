@@ -548,6 +548,20 @@ export function SettingsPage() {
               }
             />
           )}
+          {info?.selfUpdate && (
+            <Row
+              label={t("update.autoInstall")}
+              help={t("update.autoInstallHelp")}
+              control={
+                <Switch
+                  checked={settings.installUpdates}
+                  disabled={!settings.checkUpdates}
+                  onCheckedChange={(v) => void save({ installUpdates: v })}
+                  aria-label={t("update.autoInstall")}
+                />
+              }
+            />
+          )}
           <UpdateSettingsStatus manualOnly={Boolean(info && !info.packaged && !settings.checkUpdates)} />
           <Row
             label={t("settings.logs.folder")}

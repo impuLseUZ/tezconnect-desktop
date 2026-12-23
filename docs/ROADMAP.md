@@ -37,5 +37,6 @@
 - Linux (PipeWire capture, VA-API) port.
   Risk: WebKitGTK WebRTC support for the viewer on Linux.
 - [ ] Microsoft Store: MSIX package (`src-tauri/msix`), StartupTask autostart, Store updates ([STORE.md](STORE.md)); waiting for the Partner Center identity
-- Signed installers and auto-update
+- [x] Auto-update of the copy installed on Windows, with the project's own signature ([VERSIONS.md](VERSIONS.md))
+- Installers signed with a certificate (Windows, Apple); auto-update on macOS needs it
 - Server sessions: retrying `session.request` with the same request id after a reconnect

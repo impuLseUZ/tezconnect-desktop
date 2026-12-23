@@ -265,6 +265,8 @@
       "displayGone": "The selected display is no longer connected.",
       "remoteIdDigits": "An ID has exactly 9 digits.",
       "remoteIdLeadingZero": "An ID can’t start with 0.",
+      "updateSession": "Finish the session first: the update restarts Tez Connect.",
+      "noUpdate": "This copy cannot update itself. Download the new version from the website.",
       "sessionEnded": "This session has already ended.",
       "ownId": "That’s this computer’s own ID. Enter the ID shown on the other computer.",
       "invalidTarget": "Enter a 9-digit ID or an IPv4 address such as 192.168.1.20.",
@@ -592,6 +594,13 @@
     "openFailed": "Could not open the download page",
     "notChecked": "Not checked yet.",
     "auto": "Check for updates automatically",
-    "autoHelp": "At start and once a day Tez Connect asks tezconnect.uz whether a newer version exists. Only the program version and platform are sent. When off, it asks only when you press Check."
+    "autoHelp": "At start and once a day Tez Connect asks tezconnect.uz whether a newer version exists. Only the program version and platform are sent. When off, it asks only when you press Check.",
+    "install": "Update",
+    "installVersion": "Update to {{version}}",
+    "downloading": "Downloading {{percent}}%",
+    "installing": "Installing…",
+    "installFailed": "The update could not be installed. Download the new version from the website and install it over this one.",
+    "autoInstall": "Install updates automatically",
+    "autoInstallHelp": "A new version installs itself while the Tez Connect window is closed and no session runs. The program restarts; your ID and settings stay. Only updates signed by us are installed."
   }
 }
