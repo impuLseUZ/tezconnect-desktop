@@ -61,6 +61,8 @@ export interface Settings {
   allowControl: boolean;
   /** Viewer on a Mac: Cmd acts as Ctrl on the remote computer. */
   macCmdAsCtrl: boolean;
+  /** Viewer on Windows: Win, Alt+Tab and the like go to the remote computer. */
+  sendSystemKeys: boolean;
   /** While control is allowed, copied text is shared with the other computer (both ways). */
   shareClipboard: boolean;
   /** While control is allowed, files can be sent both ways (received ones go to Downloads). */

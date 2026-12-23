@@ -27,7 +27,7 @@ use super::state::RawInput;
 /// "Blocked by Windows" is logged at most this often.
 const BLOCKED_LOG_EVERY: Duration = Duration::from_secs(10);
 /// Marks input Tez Connect injected (visible to hooks as `dwExtraInfo`).
-const EXTRA_INFO: usize = 0x5443_4E58; // "TCNX"
+pub(super) const EXTRA_INFO: usize = 0x5443_4E58; // "TCNX"
 
 /// Sends actions to the injection thread. Dropping it ends the thread after the queued
 /// actions (the final "let go of everything") are injected.

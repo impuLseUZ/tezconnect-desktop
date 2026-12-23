@@ -162,6 +162,8 @@
       "startMinimizedHelp": "When launched with Windows, stay in the notification area instead of opening the window.",
       "closeToTray": "Keep running when the window is closed",
       "closeToTrayHelp": "Closing the window hides Tez Connect to the notification area. Use Quit in the tray menu to exit.",
+      "sendSystemKeys": "Win and Alt+Tab go to the remote computer",
+      "sendSystemKeysHelp": "While you control another computer, Win shortcuts, Alt+Tab, Ctrl+Esc and other system keys work there. Windows keeps Win+L and Ctrl+Alt+Del for this computer.",
       "macCmdAsCtrl": "Cmd works as Ctrl",
       "macCmdAsCtrlHelp": "When controlling a Windows computer, Cmd+C, Cmd+V and other Cmd shortcuts work as Ctrl+C, Ctrl+V."
     },
@@ -379,6 +381,9 @@
       "closeStats": "Close connection details",
       "control": "Control",
       "controlHint": "Your mouse and keyboard control the remote computer. Win, Alt+Tab and Ctrl+Alt+Del are not passed on.",
+      "controlHintAll": "Your mouse and keyboard, Win and Alt+Tab included, control the remote computer. Click the top bar to get the keyboard back.",
+      "keys": "Keyboard shortcuts",
+      "keysPress": "Press on the remote computer",
       "controlGranted": "The owner of the computer allowed control",
       "controlRevoked": "The owner of the computer withdrew control",
       "exitFullscreen": "Exit full screen",

@@ -117,6 +117,40 @@ export function isLocalShortcut(e: Pick<KeyboardEvent, "code" | "ctrlKey" | "alt
   return e.code === "F11" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
 }
 
+/** A shortcut the toolbar can press on the other computer. */
+export interface Shortcut {
+  /** As people write it; the same in every language. */
+  label: string;
+  /** Pressed in this order, let go in reverse. */
+  codes: string[];
+}
+
+/** System shortcuts worth a menu: ones this computer may keep for itself. */
+export function shortcutsFor(macHost: boolean): Shortcut[] {
+  return macHost
+    ? [
+        { label: "Cmd+Tab", codes: ["MetaLeft", "Tab"] },
+        { label: "Cmd+Space", codes: ["MetaLeft", "Space"] },
+        { label: "Cmd+Option+Esc", codes: ["MetaLeft", "AltLeft", "Escape"] },
+      ]
+    : [
+        { label: "Win", codes: ["MetaLeft"] },
+        { label: "Alt+Tab", codes: ["AltLeft", "Tab"] },
+        { label: "Win+D", codes: ["MetaLeft", "KeyD"] },
+        { label: "Win+R", codes: ["MetaLeft", "KeyR"] },
+        { label: "Ctrl+Shift+Esc", codes: ["ControlLeft", "ShiftLeft", "Escape"] },
+        { label: "Alt+F4", codes: ["AltLeft", "F4"] },
+      ];
+}
+
+/** The messages that press a shortcut and let it go. */
+export function shortcutMessages({ codes }: Shortcut): InputMessage[] {
+  return [
+    ...codes.map((code) => ({ t: "key" as const, code, down: true })),
+    ...[...codes].reverse().map((code) => ({ t: "key" as const, code, down: false })),
+  ];
+}
+
 interface Target {
   /** The focusable area around the picture; receives keyboard and pointer events. */
   stage: HTMLElement;
@@ -125,6 +159,11 @@ interface Target {
   contain: () => boolean;
   /** How modifier keys travel (Cmd and Ctrl between a Mac and a PC). */
   keyMode?: () => KeyMode;
+  /**
+   * Asks for the whole keyboard (or gives it back) as the picture gains and loses the
+   * focus; the keys then arrive through {@link RemoteInput.captured}.
+   */
+  capture?: (on: boolean) => void;
 }
 
 /**
@@ -139,6 +178,7 @@ export class RemoteInput {
   private wheelY = 0;
   private wheelFrame = 0;
   private held = new Set<string>();
+  private focused = false;
 
   constructor(
     private readonly target: Target,
@@ -154,16 +194,33 @@ export class RemoteInput {
     this.on(stage, "wheel", (e) => this.onWheel(e as WheelEvent), { passive: false });
     this.on(stage, "keydown", (e) => this.onKey(e as KeyboardEvent, true));
     this.on(stage, "keyup", (e) => this.onKey(e as KeyboardEvent, false));
-    this.on(stage, "blur", () => this.releaseAll());
-    this.on(window, "blur", () => this.releaseAll());
+    this.on(stage, "focus", () => this.setFocused(true));
+    this.on(stage, "blur", () => this.setFocused(false));
+    this.on(window, "blur", () => this.setFocused(false));
+    this.on(window, "focus", () => this.setFocused(document.activeElement === stage));
     this.on(document, "visibilitychange", () => {
       if (document.visibilityState !== "visible") this.releaseAll();
     });
+    if (document.activeElement === stage && document.hasFocus()) this.setFocused(true);
   }
+
+  private setFocused(focused: boolean) {
+    if (!focused) this.releaseAll();
+    if (focused === this.focused) return;
+    this.focused = focused;
+    this.target.capture?.(focused);
+  }
+
+  /** A key the hook took from this computer (src-tauri/src/input/grab.rs). */
+  captured = (code: string, down: boolean) => {
+    // A press that was still on its way when the focus left must not stay held there.
+    if (down && !this.focused) return;
+    this.key(code, down);
+  };
 
   /** Stops listening and lets go of anything held. */
   dispose(): void {
-    this.releaseAll();
+    this.setFocused(false);
     cancelAnimationFrame(this.moveFrame);
     cancelAnimationFrame(this.wheelFrame);
     this.cleanups.splice(0).forEach((c) => c());
@@ -235,7 +292,11 @@ export class RemoteInput {
     // Everything else belongs to the remote computer (Tab, Esc, Ctrl+W, …).
     e.preventDefault();
     e.stopPropagation();
-    const code = remoteCode(e.code, this.target.keyMode?.() ?? "asIs");
+    this.key(e.code, down);
+  }
+
+  private key(physical: string, down: boolean) {
+    const code = remoteCode(physical, this.target.keyMode?.() ?? "asIs");
     if (down) {
       this.held.add(`k:${code}`);
     } else if (!this.held.delete(`k:${code}`)) {

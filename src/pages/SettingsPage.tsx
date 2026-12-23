@@ -297,6 +297,19 @@ export function SettingsPage() {
               />
             }
           />
+          {!isMacViewer() && (
+            <Row
+              label={t("settings.general.sendSystemKeys")}
+              help={t("settings.general.sendSystemKeysHelp")}
+              control={
+                <Switch
+                  checked={settings.sendSystemKeys}
+                  onCheckedChange={(v) => void save({ sendSystemKeys: v })}
+                  aria-label={t("settings.general.sendSystemKeys")}
+                />
+              }
+            />
+          )}
           {isMacViewer() && (
             <Row
               label={t("settings.general.macCmdAsCtrl")}

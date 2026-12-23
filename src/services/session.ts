@@ -12,6 +12,10 @@ export const sessionService = {
   setControl: (sessionId: string, allowed: boolean) => call<void>("set_remote_control", { sessionId, allowed }),
   /** Host: share another monitor (its place in the snapshot's `monitors`). */
   shareMonitor: (sessionId: string, index: number) => call<void>("share_monitor", { sessionId, index }),
+  /** Viewer: take the whole keyboard, system shortcuts included; resolves to whether it is taken. */
+  setKeyCapture: (on: boolean) => call<boolean>("set_key_capture", { on }),
+  onKeyCaptured: (handler: (key: { code: string; down: boolean }) => void): Promise<UnlistenFn> =>
+    listen<{ code: string; down: boolean }>("keys://captured", (e) => handler(e.payload)),
   sendAnswer: (sessionId: string, sdp: string) => call<void>("send_session_answer", { sessionId, sdp }),
   sendCandidate: (sessionId: string, candidate: WebCandidate) =>
     call<void>("send_session_candidate", { sessionId, candidate }),

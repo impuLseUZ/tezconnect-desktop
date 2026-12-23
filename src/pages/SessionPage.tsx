@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { KeysMenu } from "@/components/session/KeysMenu";
 import { MonitorPicker } from "@/components/session/MonitorPicker";
 import { TransfersPanel } from "@/components/session/TransfersPanel";
 import { Button } from "@/components/ui/button";
@@ -26,10 +27,11 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useNow } from "@/hooks/useNow";
 import { usePeerVersionNotice } from "@/hooks/usePeerVersionNotice";
 import { formatBitrate, formatClock, formatDuration, formatRemoteId } from "@/lib/format";
-import { isMacViewer, keyMode, RemoteInput } from "@/lib/remoteInput";
+import { isMacViewer, keyMode, RemoteInput, shortcutMessages } from "@/lib/remoteInput";
 import { viewerConnection } from "@/lib/viewerConnection";
 import type { ViewerStats } from "@/lib/viewerPeer";
 import { cn } from "@/lib/utils";
+import { appService } from "@/services/app";
 import { filesService } from "@/services/files";
 import { errorMessage } from "@/services/ipc";
 import { sessionService } from "@/services/session";
@@ -290,6 +292,9 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
 
+  // Windows only: elsewhere the setting has no effect and the system keeps its keys.
+  const systemKeys = useSettingsStore((s) => s.settings?.sendSystemKeys ?? true) && !isMacViewer();
+
   // Remote control: while the host allows it, mouse and keyboard over the picture go to it.
   useEffect(() => {
     const stage = stageRef.current;
@@ -303,12 +308,33 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
         contain: () => scaleRef.current === "fit",
         keyMode: () =>
           keyMode(mac, peerMacRef.current, useSettingsStore.getState().settings?.macCmdAsCtrl ?? true),
+        capture: (on) => {
+          if (!systemKeys) return;
+          void sessionService.setKeyCapture(on).catch((e: unknown) => {
+            void appService.logEvent(`viewer UI: cannot take the keyboard: ${errorMessage(e)}`);
+          });
+        },
       },
       viewerConnection.sendInput,
     );
+    let stop: (() => void) | null = null;
+    let gone = false;
+    if (systemKeys) {
+      void sessionService
+        .onKeyCaptured((key) => input.captured(key.code, key.down))
+        .then((unlisten) => {
+          if (gone) unlisten();
+          else stop = unlisten;
+        })
+        .catch(() => undefined);
+    }
     stage.focus({ preventScroll: true });
-    return () => input.dispose();
-  }, [controlAllowed]);
+    return () => {
+      gone = true;
+      input.dispose();
+      stop?.();
+    };
+  }, [controlAllowed, systemKeys]);
 
   useEffect(() => {
     if (previousControl.current === controlAllowed) return;
@@ -464,7 +490,7 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
             </span>
           </Tooltip>
         )}
-        <Tooltip content={t(controlAllowed ? "session.viewer.controlHint" : "session.viewer.viewOnlyHint")} side="bottom">
+        <Tooltip content={t(!controlAllowed ? "session.viewer.viewOnlyHint" : systemKeys ? "session.viewer.controlHintAll" : "session.viewer.controlHint")} side="bottom">
           <span
             tabIndex={0}
             className={cn(
@@ -485,6 +511,13 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
               // The keyboard goes back to the remote computer.
               stageRef.current?.focus({ preventScroll: true });
             }}
+          />
+        )}
+        {controlAllowed && (
+          <KeysMenu
+            macHost={peerMac}
+            onSend={(shortcut) => shortcutMessages(shortcut).forEach(viewerConnection.sendInput)}
+            onClosed={() => stageRef.current?.focus({ preventScroll: true })}
           />
         )}
         <Segmented
@@ -543,7 +576,7 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
       <div
         ref={stageRef}
         tabIndex={controlAllowed ? 0 : -1}
-        aria-label={controlAllowed ? t("session.viewer.controlHint") : undefined}
+        aria-label={controlAllowed ? t(systemKeys ? "session.viewer.controlHintAll" : "session.viewer.controlHint") : undefined}
         className={cn(
           "relative min-h-0 flex-1 outline-none",
           scale === "actual" ? "overflow-auto" : "overflow-hidden",

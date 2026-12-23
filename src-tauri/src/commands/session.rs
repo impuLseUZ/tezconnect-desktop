@@ -1,12 +1,16 @@
 //! Remote session commands. The session logic lives in `crate::session`.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
+use crate::input::grab::{GrabbedKey, KEY_EVENT, KeyGrab};
+use crate::commands::clipboard::viewing;
 use crate::session::{
     SessionCommand, SessionManager, SessionSnapshot, ViewerReport, WebCandidate, viewer,
 };
+use crate::state::AppState;
+use crate::utils::sync;
 
 /// Largest SDP accepted from the WebView.
 const MAX_SDP_LEN: usize = 32 * 1024;
@@ -107,6 +111,25 @@ pub fn report_viewer_state(
     report: ViewerReport,
 ) -> AppResult<()> {
     sessions.command(session_id, SessionCommand::Viewer(report))
+}
+
+/// Viewer: take the whole keyboard, system shortcuts included, while the remote picture
+/// has the focus (`keys://captured` events). Returns whether it is taken: never while not
+/// viewing, with the setting off, or on a system other than Windows.
+#[tauri::command]
+pub fn set_key_capture(
+    app: AppHandle,
+    grab: State<'_, KeyGrab>,
+    state: State<'_, AppState>,
+    on: bool,
+) -> AppResult<bool> {
+    let enabled = sync::read(&state.settings)?.send_system_keys;
+    let deliver = (on && enabled && viewing(&app)?).then_some(move |key: GrabbedKey| {
+        // The interface turns this off when the session ends; this covers a reload.
+        viewing(&app).unwrap_or(false) && app.emit(KEY_EVENT, key).is_ok()
+    });
+    grab.set(deliver)
+        .map_err(|e| AppError::Platform(format!("cannot take the keyboard: {e}")))
 }
 
 /// Ends (or cancels) the session from this side.

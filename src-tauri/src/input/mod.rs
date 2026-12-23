@@ -6,6 +6,7 @@
 //! ([`Injector`]: `SendInput` on Windows, `CGEvent` on macOS). Whatever is held is let go when control
 //! ends for any reason.
 
+pub mod grab;
 pub mod keymap;
 pub mod mac_keys;
 pub mod mapping;

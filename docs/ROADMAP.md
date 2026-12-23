@@ -25,7 +25,7 @@
 - Backend API: accounts, address book, authorization
 - Unattended access with a password (stored only as an Argon2id hash)
 - Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
-- Capturing the Win key and system shortcuts on the viewer side (low-level keyboard hook)
+- [x] Win key and system shortcuts sent from a Windows viewer (low-level keyboard hook), shortcuts menu in the session ([INPUT.md](INPUT.md))
 - Pause/Break and browser/launcher keys
 - Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
 - [x] Shared clipboard for text, both ways, while control is allowed ([INPUT.md](INPUT.md))

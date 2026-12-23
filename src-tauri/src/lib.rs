@@ -112,6 +112,7 @@ pub fn run() {
             commands::session::send_session_candidate,
             commands::session::send_session_candidates_done,
             commands::session::report_viewer_state,
+            commands::session::set_key_capture,
             commands::session::end_session,
             commands::server::get_server_status,
             commands::server::reconnect_server,
