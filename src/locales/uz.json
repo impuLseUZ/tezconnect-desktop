@@ -315,6 +315,11 @@
     "mirrorNote": "Koʻrinish shu oynaning ichida ham aks etadi — Tez Connect turgan ekranni tasvirga olganda takrorlanuvchi tasvir kutilgan holat."
   },
   "session": {
+    "monitor": {
+      "choose": "Qaysi monitor koʻrsatilsin",
+      "item": "{{number}}-monitor, {{size}}",
+      "primary": "{{number}}-monitor, {{size}}, asosiy"
+    },
     "request": {
       "eyebrow": "Kiruvchi soʻrov",
       "title": "{{name}} ekraningizni koʻrmoqchi",

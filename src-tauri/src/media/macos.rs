@@ -5,9 +5,9 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::stats::{ProcessMonitor, StatsWindow};
-use super::{EndReason, MediaSink, PipelineConfig, PipelineControl, StreamInfo};
+use super::{EndReason, MediaSink, Next, PipelineConfig, PipelineControl, StreamInfo, follow_monitor};
 use crate::capture::macos::{CaptureEnd, LatestFrame, ScreenCapture, monitors, pixel_size};
-use crate::capture::{MonitorInfo, choose_monitor};
+use crate::capture::MonitorInfo;
 use crate::encoder::macos::VtH264Encoder;
 use crate::encoder::{EncodedFrame, EncoderConfig, fit_even, h264, target_bitrate};
 use crate::error::{AppError, AppResult};
@@ -42,27 +42,53 @@ fn run_inner(
     sink: &mut impl MediaSink,
     control: &PipelineControl,
 ) -> AppResult<EndReason> {
-    let list = monitors()?;
-    let monitor = choose_monitor(&list, config.monitor_id.as_deref())
-        .cloned()
-        .ok_or_else(|| AppError::Platform("No display found to capture".into()))?;
-    let (pixel_w, pixel_h) = pixel_size(&monitor);
+    let run = Run {
+        config,
+        control,
+        gpu: gpu_name(),
+        epoch: Instant::now(),
+    };
+    let mut process = ProcessMonitor::new();
+    follow_monitor(config.monitor_id.clone(), monitors, |monitor, delivered| {
+        share(&run, monitor, sink, &mut process, delivered)
+    })
+}
+
+/// What stays the same when another display is shared.
+struct Run<'a> {
+    config: &'a PipelineConfig,
+    control: &'a PipelineControl,
+    gpu: String,
+    /// Frame times count from here, so they keep growing across displays.
+    epoch: Instant,
+}
+
+/// Captures and encodes one display until it is told to stop or switch.
+fn share(
+    run: &Run<'_>,
+    monitor: &MonitorInfo,
+    sink: &mut impl MediaSink,
+    process: &mut ProcessMonitor,
+    delivered: &mut bool,
+) -> AppResult<Next> {
+    let (config, control, epoch) = (run.config, run.control, run.epoch);
+    let (pixel_w, pixel_h) = pixel_size(monitor);
     let (width, height) = fit_even(pixel_w, pixel_h, MAX_SIZE.0, MAX_SIZE.1);
-    let epoch = Instant::now();
-    let capture = ScreenCapture::start(&monitor, width, height, config.fps)?;
-    let gpu = gpu_name();
+    let capture = ScreenCapture::start(monitor, width, height, config.fps)?;
 
     let mut chain: Option<Chain> = None;
     let mut last_frame: Option<LatestFrame> = None;
     let mut last_seq = 0u64;
     let mut last_submit = Instant::now();
-    let mut process = ProcessMonitor::new();
     let mut window = StatsWindow::new(capture.slot.published());
     let started = Instant::now();
 
     loop {
         if control.stop.load(Ordering::Relaxed) {
-            return Ok(EndReason::Stopped);
+            return Ok(Next::End(EndReason::Stopped));
+        }
+        if let Some(id) = control.take_switch(&monitor.id) {
+            return Ok(Next::Switch(id));
         }
         if let Some(c) = chain.as_mut() {
             let bitrate = control.bitrate.swap(0, Ordering::Relaxed);
@@ -72,7 +98,7 @@ fn run_inner(
         }
 
         match capture.slot.wait_newer(last_seq, Duration::from_millis(4)) {
-            Err(CaptureEnd::MonitorDisconnected) => return Ok(EndReason::MonitorDisconnected),
+            Err(CaptureEnd::MonitorDisconnected) => return Ok(Next::End(EndReason::MonitorDisconnected)),
             Err(CaptureEnd::Failed(e)) => return Err(AppError::Platform(e)),
             Ok(Some(frame)) => {
                 last_seq = frame.seq;
@@ -100,9 +126,10 @@ fn run_inner(
 
         if let Some(c) = chain.as_mut() {
             let frames = c.encoder.poll();
-            if !deliver(c, frames, sink, &monitor, &gpu, &mut window) {
-                return Ok(EndReason::SinkClosed);
+            if !deliver(c, frames, sink, monitor, &run.gpu, &mut window) {
+                return Ok(Next::End(EndReason::SinkClosed));
             }
+            *delivered |= c.announced;
         }
 
         if window.elapsed() >= Duration::from_secs(1) {

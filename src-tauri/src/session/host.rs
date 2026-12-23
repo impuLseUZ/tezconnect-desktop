@@ -44,8 +44,9 @@ use super::control::Control;
 use super::files::{HostFiles, Out};
 use super::summary::SummaryWindow;
 use crate::files::{FILES_FEATURE, TransfersUpdate};
-use crate::input::protocol::CLIPBOARD_FEATURE;
-use crate::input::{HostMessage, Rect};
+use crate::capture::MonitorInfo;
+use crate::input::protocol::{CLIPBOARD_FEATURE, MAX_MONITORS, MONITORS_FEATURE};
+use crate::input::{HostMessage, Rect, SharedMonitor};
 use crate::webrtc::{BitrateController, HostPeer, NetStats, PeerEvent, PeerOptions};
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -72,6 +73,8 @@ const HOST_RENEW_DELAY: Duration = Duration::from_secs(30);
 const RENEW_RETRY: Duration = Duration::from_secs(60);
 /// How long a lost ICE path may take to come back before the session ends.
 const RECONNECT_GRACE: Duration = Duration::from_secs(10);
+/// A monitor plugged in or out shows up in the choice within this many seconds.
+const MONITORS_EVERY_STATS: u32 = 3;
 /// Starting point for bandwidth estimation and the encoder.
 const INITIAL_BITRATE: u32 = 3_000_000;
 const MEDIA_QUEUE: usize = 6;
@@ -399,6 +402,14 @@ struct Streaming {
     viewer_takes_files: bool,
     /// The viewer opened the `files` channel.
     files_open: bool,
+    /// The monitors here, as last told to the viewer and the interface.
+    monitors: Vec<MonitorInfo>,
+    /// The one shown, by its place in `monitors`.
+    monitor: Option<usize>,
+    /// The viewer said in its hello that it can choose a monitor.
+    viewer_picks_monitor: bool,
+    /// Statistics reports until the monitors are listed again.
+    monitors_due: u32,
 }
 
 impl Streaming {
@@ -467,10 +478,14 @@ impl Streaming {
                             s.peer_app_version = Some(hello.app);
                             s.files_available = files_available;
                         });
+                        self.viewer_picks_monitor = hello.features.iter().any(|f| f == MONITORS_FEATURE);
                         self.update_clipboard();
-                        if let Some(end) = self.update_files() {
+                        if let Some(end) = self.update_files().or_else(|| self.send_monitors()) {
                             return Some(end);
                         }
+                    }
+                    if let Some(index) = reply.monitor {
+                        self.show_monitor(index, "the viewer");
                     }
                     if let Some(text) = reply.clipboard {
                         match &self.clipboard {
@@ -630,6 +645,61 @@ impl Streaming {
         }
     }
 
+    /// Lists the monitors again; the viewer and the interface here hear of a change.
+    fn update_monitors(&mut self) -> Option<SessionEnd> {
+        self.monitors_due = MONITORS_EVERY_STATS;
+        let mut monitors = match media::monitors() {
+            Ok(list) => list,
+            Err(e) => {
+                tracing::debug!("cannot list the monitors: {e}");
+                return None;
+            }
+        };
+        monitors.truncate(MAX_MONITORS);
+        let shown = self.stream.as_ref().map(|s| s.monitor.id.as_str());
+        let monitor = shown.and_then(|id| monitors.iter().position(|m| m.id == id));
+        if monitors == self.monitors && monitor == self.monitor {
+            return None;
+        }
+        self.monitors = monitors;
+        self.monitor = monitor;
+        let list = self.shared_monitors();
+        self.app.state::<SessionManager>().update(self.id, |s| {
+            s.monitors = list;
+            s.monitor = monitor;
+        });
+        self.send_monitors()
+    }
+
+    fn shared_monitors(&self) -> Vec<SharedMonitor> {
+        self.monitors
+            .iter()
+            .map(|m| SharedMonitor { width: m.width, height: m.height, primary: m.is_primary })
+            .collect()
+    }
+
+    fn send_monitors(&mut self) -> Option<SessionEnd> {
+        if !self.viewer_picks_monitor || self.monitors.is_empty() {
+            return None;
+        }
+        let message = HostMessage::Monitors { list: self.shared_monitors(), current: self.monitor };
+        self.send_to_viewer(&message)
+    }
+
+    /// Shares another monitor from the list; the session goes on.
+    fn show_monitor(&mut self, index: usize, who: &str) {
+        let (Some(monitor), Some(pipeline)) = (self.monitors.get(index), &self.pipeline) else {
+            return;
+        };
+        if self.monitor == Some(index) {
+            return;
+        }
+        tracing::info!(monitor = %monitor.id, "another monitor was chosen by {who}");
+        pipeline.set_monitor(monitor.id.clone());
+        // A button held on the old monitor must not drag across to the new one.
+        self.control.release_all("another monitor is shown");
+    }
+
     /// Tells the viewer whether it may control this computer.
     fn send_control_state(&mut self) -> Option<SessionEnd> {
         self.send_to_viewer(&HostMessage::Control { allowed: self.control.allowed })
@@ -707,7 +777,7 @@ impl Streaming {
                 let m = &info.monitor;
                 self.control.state.set_monitor(Rect { x: m.x, y: m.y, width: m.width, height: m.height });
                 self.stream = Some(info);
-                None
+                self.update_monitors()
             }
             MediaMsg::Stats(stats) => {
                 self.publish_stats(&stats);
@@ -726,7 +796,8 @@ impl Streaming {
                         "sharing: last minute"
                     );
                 }
-                None
+                self.monitors_due = self.monitors_due.saturating_sub(1);
+                if self.monitors_due == 0 { self.update_monitors() } else { None }
             }
             MediaMsg::Ended(reason) => Some(match reason {
                 EndReason::MonitorDisconnected => SessionEnd::DisplayDisconnected,
@@ -861,6 +932,10 @@ async fn stream(
         share_files,
         viewer_takes_files: false,
         files_open: false,
+        monitors: Vec::new(),
+        monitor: None,
+        viewer_picks_monitor: false,
+        monitors_due: MONITORS_EVERY_STATS,
     };
     let mut answered = false;
     // Viewer candidates that arrived before its answer (server only).
@@ -903,6 +978,10 @@ async fn stream(
             command = commands.recv() => match command {
                 Some(SessionCommand::End) | None => Some(SessionEnd::LocalEnded),
                 Some(SessionCommand::SetControl(allowed)) => s.set_control(allowed),
+                Some(SessionCommand::SetMonitor(index)) => {
+                    s.show_monitor(index, "the person here");
+                    None
+                }
                 Some(SessionCommand::SendFiles(paths)) => {
                     let out = s.files.send(paths);
                     s.send_files(out)

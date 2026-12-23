@@ -9,6 +9,8 @@
 //! ```
 //! `--restarts N` instead starts and stops the pipeline N times, as sessions do, to
 //! check that ending a session never takes the program down.
+//! `--switches N` goes round all monitors N times within one pipeline (a single monitor is
+//! started again each time).
 //! `--out` writes the raw Annex-B stream (playable with `ffplay -f h264 file.h264` or VLC).
 //! Nothing is written unless `--out` is given.
 
@@ -62,6 +64,7 @@ struct Args {
     monitor: Option<String>,
     out: Option<std::path::PathBuf>,
     restarts: u32,
+    switches: u32,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -72,6 +75,7 @@ fn parse_args() -> Result<Args, String> {
         monitor: None,
         out: None,
         restarts: 0,
+        switches: 0,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -80,6 +84,7 @@ fn parse_args() -> Result<Args, String> {
             "--seconds" => args.seconds = value()?.parse().map_err(|_| "invalid --seconds")?,
             "--fps" => args.fps = value()?.parse().map_err(|_| "invalid --fps")?,
             "--restarts" => args.restarts = value()?.parse().map_err(|_| "invalid --restarts")?,
+            "--switches" => args.switches = value()?.parse().map_err(|_| "invalid --switches")?,
             "--monitor" => args.monitor = Some(value()?),
             "--out" => args.out = Some(value()?.into()),
             "--quality" => {
@@ -98,6 +103,48 @@ fn parse_args() -> Result<Args, String> {
         return Err("--fps must be 5..60".into());
     }
     Ok(args)
+}
+
+/// Goes round all monitors within one pipeline and checks that each one's picture comes.
+fn switch_many(args: &Args) -> Result<(), String> {
+    let monitors = media::monitors().map_err(|e| e.to_string())?;
+    if monitors.is_empty() {
+        return Err("no monitors".into());
+    }
+    if monitors.len() == 1 {
+        println!("one monitor only: each switch starts it again");
+    }
+    let (tx, rx) = mpsc::channel();
+    let config = PipelineConfig {
+        monitor_id: None,
+        fps: args.fps,
+        quality: args.quality,
+    };
+    let handle = media::start(config, BenchSink { tx, out: None }).map_err(|e| e.to_string())?;
+    let mut slowest = Duration::ZERO;
+    for round in 0..=args.switches {
+        let wanted = &monitors[round as usize % monitors.len()];
+        let asked = Instant::now();
+        if round > 0 {
+            // An unknown id means the primary monitor, but not "the one already shown".
+            handle.set_monitor(if monitors.len() > 1 { wanted.id.clone() } else { format!("again {round}") });
+        }
+        let mut shown = false;
+        loop {
+            match rx.recv_timeout(Duration::from_secs(8)) {
+                Ok(Msg::Stream(info)) => shown = info.monitor.id == wanted.id,
+                Ok(Msg::Frame(..)) if shown => break,
+                Ok(Msg::Ended(reason)) => return Err(format!("round {round}: ended early: {reason:?}")),
+                Ok(_) => {}
+                Err(e) => return Err(format!("round {round}: no picture from {}: {e}", wanted.id)),
+            }
+        }
+        slowest = slowest.max(asked.elapsed());
+        println!("round {round}: {} {}x{} after {} ms", wanted.id, wanted.width, wanted.height, asked.elapsed().as_millis());
+    }
+    handle.stop();
+    println!("{} switches, slowest {} ms", args.switches, slowest.as_millis());
+    Ok(())
 }
 
 /// Starts the pipeline, stops it while frames are still being encoded, and again.
@@ -206,6 +253,13 @@ fn main() {
         }
     }
 
+    if args.switches > 0 {
+        if let Err(e) = switch_many(&args) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if args.restarts > 0 {
         restart_many(&args);
         return;

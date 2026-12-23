@@ -9,7 +9,7 @@
 - [x] Server connection: registration with the server-assigned Remote ID, DPAPI-encrypted login, token refresh, signaling WebSocket with heartbeat and reconnect, status in the UI
 - [x] Sessions through the server: `session.*` messages, ICE servers (STUN/TURN) for the viewer, server-reflexive candidate for the host, `session.connected`, allow-incoming setting, LAN fallback
 - [x] Reliable connection through the internet: own TURN relays on the host (UDP/TCP/TLS), trickle ICE both ways, ICE restart, TURN credential renewal ([ICE.md](ICE.md))
-- [x] Stage 4 — Remote control: mouse/keyboard over DataChannel, DPI and monitor-position mapping, stuck-key protection, control allowed per request and withdrawable during the session ([INPUT.md](INPUT.md)); control of the shared (primary) monitor only
+- [x] Stage 4 — Remote control: mouse/keyboard over DataChannel, DPI and monitor-position mapping, stuck-key protection, control allowed per request and withdrawable during the session ([INPUT.md](INPUT.md)); control of the monitor being shown
 - [x] Stage 5 — Security: always-on-top approval window, verification code from both DTLS fingerprints, LAN request
   rate limiting, LAN ID-collision warning with "Get a new ID", per-minute session summaries in the log ([SECURITY.md](SECURITY.md))
 - [ ] Two-PC one-hour soak test (TESTING S.1)
@@ -19,21 +19,21 @@
 
 ## After MVP
 - VP8 encoder (libvpx) as an alternative codec
-- Monitor choice for the host during a session (stage 3 shares the primary display)
+- [x] Monitor choice during a session, from both sides ([INPUT.md](INPUT.md))
 - Colour signalling for the software encoder (it ignores BT.709 VUI hints; hardware encoders write them)
 - DXGI Desktop Duplication fallback for systems where WGC is unavailable
 - Backend API: accounts, address book, authorization
 - Unattended access with a password (stored only as an Argon2id hash)
 - Windows service for UAC prompts, the secure desktop and Ctrl+Alt+Del
 - Capturing the Win key and system shortcuts on the viewer side (low-level keyboard hook)
-- Remote control of other monitors (follows the monitor choice above); Pause/Break and browser/launcher keys
+- Pause/Break and browser/launcher keys
 - Running elevated or as a service so windows of administrators, UAC prompts and the lock screen can be controlled
 - [x] Shared clipboard for text, both ways, while control is allowed ([INPUT.md](INPUT.md))
 - [x] File transfer both ways while control is allowed, to DownloadsTez Connect ([FILES.md](FILES.md))
 - Browsing the other computer's folders; resuming an interrupted file
-- Monitor switching UI and multi-monitor "show all" view
+- A view of all monitors at once
 - [x] macOS, connecting only: portable hashes, apple-crypto, Keychain, file-lock single instance, host features hidden, Cmd as Ctrl ([MACOS.md](MACOS.md)); needs a build and a check on a Mac
-- macOS as a host: ScreenCaptureKit capture, VideoToolbox H.264, CGEvent input, Screen Recording and Accessibility permissions
+- [x] macOS as a host: ScreenCaptureKit capture, VideoToolbox H.264, CGEvent input, Screen Recording and Accessibility permissions
 - Linux (PipeWire capture, VA-API) port.
   Risk: WebKitGTK WebRTC support for the viewer on Linux.
 - [ ] Microsoft Store: MSIX package (`src-tauri/msix`), StartupTask autostart, Store updates ([STORE.md](STORE.md)); waiting for the Partner Center identity

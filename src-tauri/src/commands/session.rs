@@ -48,6 +48,16 @@ pub fn set_remote_control(
     sessions.command(session_id, SessionCommand::SetControl(allowed))
 }
 
+/// Host: share another monitor (its place in the session's `monitors`).
+#[tauri::command]
+pub fn share_monitor(
+    sessions: State<'_, SessionManager>,
+    session_id: Uuid,
+    index: usize,
+) -> AppResult<()> {
+    sessions.command(session_id, SessionCommand::SetMonitor(index))
+}
+
 /// Viewer: the WebView's SDP answer.
 #[tauri::command]
 pub fn send_session_answer(

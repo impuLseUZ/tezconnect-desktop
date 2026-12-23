@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, MousePointer2, Paperclip } from "lucide-react";
 import { toast } from "sonner";
+import { MonitorPicker } from "@/components/session/MonitorPicker";
 import { TransfersPanel } from "@/components/session/TransfersPanel";
 import { useNow } from "@/hooks/useNow";
 import { usePeerVersionNotice } from "@/hooks/usePeerVersionNotice";
@@ -98,6 +99,15 @@ export function HostSessionBanner() {
           <span className="text-[13px] font-medium tabular" title={t("session.host.duration")}>
             {formatClock(now - live.connectedAtMs)}
           </span>
+        )}
+        {active && (
+          <MonitorPicker
+            monitors={live.monitors}
+            current={live.monitor}
+            onChange={(index) =>
+              void sessionService.shareMonitor(live.id, index).catch((e: unknown) => toast.error(errorMessage(e)))
+            }
+          />
         )}
         {(canSendFiles || transfers.length > 0) && (
           <button
