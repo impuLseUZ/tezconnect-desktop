@@ -220,7 +220,12 @@
       "runtime": "Tauri muhiti",
       "platform": "Platforma",
       "dataFolder": "Maʼlumotlar papkasi",
-      "profile": "Profil"
+      "profile": "Profil",
+      "website": "Sayt",
+      "websiteOpen": "Saytni ochish",
+      "feedback": "Fikr-mulohaza",
+      "feedbackHelp": "Savol, xato yoki taklif bormi? Telegram orqali yozing: @impuLse_c",
+      "feedbackOpen": "Telegramda yozish"
     },
     "network": {
       "incoming": "Kiruvchi ulanish soʻrovlari",

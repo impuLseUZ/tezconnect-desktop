@@ -222,7 +222,12 @@
       "runtime": "Среда Tauri",
       "platform": "Платформа",
       "dataFolder": "Папка данных",
-      "profile": "Профиль"
+      "profile": "Профиль",
+      "website": "Сайт",
+      "websiteOpen": "Открыть сайт",
+      "feedback": "Обратная связь",
+      "feedbackHelp": "Вопрос, ошибка или идея? Напишите нам в Telegram: @impuLse_c",
+      "feedbackOpen": "Написать в Telegram"
     },
     "network": {
       "incoming": "Входящие запросы на подключение",
