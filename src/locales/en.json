@@ -220,7 +220,12 @@
       "runtime": "Tauri runtime",
       "platform": "Platform",
       "dataFolder": "Data folder",
-      "profile": "Profile"
+      "profile": "Profile",
+      "website": "Website",
+      "websiteOpen": "Open website",
+      "feedback": "Feedback",
+      "feedbackHelp": "A question, a problem or an idea? Write to us on Telegram: @impuLse_c",
+      "feedbackOpen": "Write on Telegram"
     },
     "network": {
       "incoming": "Incoming connection requests",

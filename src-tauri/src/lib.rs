@@ -88,6 +88,7 @@ pub fn run() {
             commands::access::prove_password,
             commands::app::get_app_info,
             commands::app::open_log_dir,
+            commands::app::open_link,
             commands::app::pick_log_dir,
             commands::app::read_log,
             commands::app::log_ui_event,

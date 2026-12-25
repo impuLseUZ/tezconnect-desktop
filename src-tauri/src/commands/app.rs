@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -61,6 +61,33 @@ pub fn open_log_dir(app: AppHandle, state: State<'_, AppState>) -> AppResult<()>
     app.opener()
         .open_path(state.active_log_dir.display().to_string(), None::<&str>)
         .map_err(|e| AppError::Platform(format!("cannot open folder: {e}")))
+}
+
+/// Pages the interface may open in the browser. The addresses live here, so the
+/// interface can only choose one of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AppLink {
+    Website,
+    /// Questions and problem reports, in Telegram.
+    Feedback,
+}
+
+impl AppLink {
+    fn url(self) -> &'static str {
+        match self {
+            Self::Website => "https://tezconnect.uz/",
+            Self::Feedback => "https://t.me/impuLse_c",
+        }
+    }
+}
+
+/// Opens the website or the feedback chat in the browser.
+#[tauri::command]
+pub fn open_link(app: AppHandle, link: AppLink) -> AppResult<()> {
+    app.opener()
+        .open_url(link.url(), None::<&str>)
+        .map_err(|e| AppError::Platform(format!("cannot open the page: {e}")))
 }
 
 /// The log view reads at most this much of the end of the current file…

@@ -106,6 +106,7 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `get_settings` / `update_settings(settings)` | `Settings` (autostart flag reflects the real registry state) |
 | `list_history` / `delete_history_entry(id)` / `clear_history` | History entries, newest first |
 | `get_app_info` | Version, runtime, data/log folders, profile |
+| `open_link` | Opens the website or the Telegram feedback chat; the addresses are fixed in the program |
 | `open_log_dir` / `pick_log_dir` | Opens Explorer / native folder picker |
 | `read_log` | End of the newest log file (at most 1 MB / 4000 lines) for the in-app Log page |
 | `log_ui_event(message)` | Writes a short diagnostic note from the interface into the log (target `nexdesk_lib::ui`) |

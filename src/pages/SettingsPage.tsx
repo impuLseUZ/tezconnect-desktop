@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { ChevronDown, FolderOpen, Lock, MonitorPlay, RotateCw } from "lucide-react";
+import { ChevronDown, FolderOpen, Globe, Lock, MonitorPlay, RotateCw, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,8 @@ function Row({ label, help, control, htmlFor }: { label: ReactNode; help?: React
     </div>
   );
 }
+
+const openLink = (link: "website" | "feedback") => void appService.openLink(link).catch((e) => toast.error(errorMessage(e)));
 
 function Section({ id, title, children }: { id: SectionId; title: string; children: ReactNode }) {
   return (
@@ -542,6 +544,26 @@ export function SettingsPage() {
               ]}
             />
           )}
+          <Row
+            label={t("settings.about.website")}
+            help={<span data-selectable>tezconnect.uz</span>}
+            control={
+              <Button variant="secondary" size="sm" onClick={() => openLink("website")}>
+                <Globe />
+                {t("settings.about.websiteOpen")}
+              </Button>
+            }
+          />
+          <Row
+            label={t("settings.about.feedback")}
+            help={t("settings.about.feedbackHelp")}
+            control={
+              <Button variant="secondary" size="sm" onClick={() => openLink("feedback")}>
+                <Send />
+                {t("settings.about.feedbackOpen")}
+              </Button>
+            }
+          />
           {info && !info.packaged && (
             <Row
               label={t("update.auto")}
