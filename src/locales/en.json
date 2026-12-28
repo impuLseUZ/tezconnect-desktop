@@ -349,7 +349,7 @@
     "resolution": "Resolution",
     "codec": "Codec",
     "captureFps": "Captured FPS",
-    "captureFpsHint": "Windows delivers a frame only when something on screen changes, so a still screen shows a low number.",
+    "captureFpsHint": "The system delivers a frame only when something on screen changes, so a still screen shows a low number.",
     "encodeFps": "Encoded FPS",
     "shownFps": "Shown FPS",
     "bitrate": "Bitrate",

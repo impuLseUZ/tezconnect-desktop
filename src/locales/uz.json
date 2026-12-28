@@ -349,7 +349,7 @@
     "resolution": "Oʻlcham",
     "codec": "Kodek",
     "captureFps": "Olingan FPS",
-    "captureFpsHint": "Windows faqat ekranda biror narsa oʻzgarganda kadr beradi, shuning uchun harakatsiz ekranda raqam past boʻladi.",
+    "captureFpsHint": "Tizim faqat ekranda biror narsa oʻzgarganda kadr beradi, shuning uchun harakatsiz ekranda raqam past boʻladi.",
     "encodeFps": "Kodlangan FPS",
     "shownFps": "Koʻrsatilgan FPS",
     "bitrate": "Bitreyt",

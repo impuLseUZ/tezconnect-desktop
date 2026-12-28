@@ -13,6 +13,7 @@ use futures_util::StreamExt;
 
 use crate::capture::MonitorInfo;
 use crate::error::{AppError, AppResult};
+use crate::server::credentials::vault;
 
 /// Our own coordinates put the shared screens this far apart, because the portal need
 /// not tell where they are and only ever wants a position within one of them.
@@ -62,13 +63,19 @@ pub struct Desktop {
     cast: Screencast,
     access: Access,
     screens: Mutex<Vec<Screen>>,
-    closed: Arc<AtomicBool>,
+    closed: Closed,
 }
 
 enum Access {
-    Control { remote: RemoteDesktop, session: Session<RemoteDesktop>, devices: DeviceType },
+    Control { remote: RemoteDesktop, session: Arc<Session<RemoteDesktop>>, devices: DeviceType },
     /// Desktops without the remote control portal (Sway, Hyprland) only show the screen.
-    View { session: Session<Screencast> },
+    View { session: Arc<Session<Screencast>> },
+}
+
+/// Learns that the desktop ended the session.
+struct Closed {
+    flag: Arc<AtomicBool>,
+    task: tokio::task::JoinHandle<()>,
 }
 
 /// One shared screen.
@@ -92,7 +99,7 @@ impl Desktop {
             Ok(access) => access,
             Err(e) => {
                 tracing::warn!("this desktop offers no remote control, only its picture: {e}");
-                Access::View { session: cast.create_session(Default::default()).await? }
+                Access::View { session: Arc::new(cast.create_session(Default::default()).await?) }
             }
         };
         let answer = tokio::select! {
@@ -118,7 +125,7 @@ impl Desktop {
 
     /// Whether the person stopped the sharing from the desktop's own panel.
     pub fn is_closed(&self) -> bool {
-        self.closed.load(Ordering::Relaxed)
+        self.closed.flag.load(Ordering::Relaxed)
     }
 
     /// A connection to PipeWire that sees the shared screens only.
@@ -178,7 +185,7 @@ impl Desktop {
 impl Access {
     async fn control() -> ashpd::Result<Self> {
         let remote = RemoteDesktop::new().await?;
-        let session = remote.create_session(Default::default()).await?;
+        let session = Arc::new(remote.create_session(Default::default()).await?);
         Ok(Self::Control { remote, session, devices: DeviceType::empty() })
     }
 
@@ -186,8 +193,8 @@ impl Access {
         matches!(self, Self::Control { devices, .. } if !devices.is_empty())
     }
 
-    /// Shows the desktop's window; gives the shared screens and a flag for their end.
-    async fn ask(&mut self, cast: &Screencast) -> ashpd::Result<(Vec<Stream>, Arc<AtomicBool>)> {
+    /// Shows the desktop's window; gives the shared screens and what learns of their end.
+    async fn ask(&mut self, cast: &Screencast) -> ashpd::Result<(Vec<Stream>, Closed)> {
         let token = stored_token();
         let token = token.as_deref();
         let keep = PersistMode::ExplicitlyRevoked;
@@ -197,10 +204,10 @@ impl Access {
             .set_multiple(true)
             .set_cursor_mode(embedded.then_some(CursorMode::EMBEDDED));
 
-        let closed = Arc::new(AtomicBool::new(false));
-        let (streams, token) = match self {
+        let (streams, token, closed) = match self {
             Self::Control { remote, session, devices } => {
-                watch(session, &closed).await?;
+                let closed = Closed::watch(session);
+                let session = &**session;
                 let mut wanted = SelectDevicesOptions::default().set_devices(DeviceType::KEYBOARD | DeviceType::POINTER);
                 if remote.version() >= 2 {
                     wanted = wanted.set_persist_mode(keep).set_restore_token(token);
@@ -209,10 +216,11 @@ impl Access {
                 cast.select_sources(session, sources).await?.response()?;
                 let answer = remote.start(session, None, Default::default()).await?.response()?;
                 *devices = answer.devices();
-                (answer.streams().to_vec(), answer.restore_token().map(str::to_owned))
+                (answer.streams().to_vec(), answer.restore_token().map(str::to_owned), closed)
             }
             Self::View { session } => {
-                watch(session, &closed).await?;
+                let closed = Closed::watch(session);
+                let session = &**session;
                 let sources = if cast.version() >= 4 {
                     sources.set_persist_mode(keep).set_restore_token(token)
                 } else {
@@ -220,12 +228,12 @@ impl Access {
                 };
                 cast.select_sources(session, sources).await?.response()?;
                 let answer = cast.start(session, None, Default::default()).await?.response()?;
-                (answer.streams().to_vec(), answer.restore_token().map(str::to_owned))
+                (answer.streams().to_vec(), answer.restore_token().map(str::to_owned), closed)
             }
         };
         // A token works once; every answer brings the next one.
         if let (Some(file), Some(token)) = (TOKEN_FILE.get(), token)
-            && let Err(e) = std::fs::write(file, token)
+            && let Err(e) = vault::store(file, token.as_bytes())
         {
             tracing::warn!("the desktop will ask again next time: {e}");
         }
@@ -243,16 +251,30 @@ impl Access {
     }
 }
 
-/// Sets `closed` when the desktop ends the session.
-async fn watch<T: SessionPortal>(session: &Session<T>, closed: &Arc<AtomicBool>) -> ashpd::Result<()> {
-    let mut ends = Box::pin(session.receive_closed().await?);
-    let closed = Arc::clone(closed);
-    tokio::spawn(async move {
-        if ends.next().await.is_some() {
-            closed.store(true, Ordering::Relaxed);
-        }
-    });
-    Ok(())
+impl Closed {
+    fn watch<T: SessionPortal + Send + Sync + 'static>(session: &Arc<Session<T>>) -> Self {
+        let flag = Arc::new(AtomicBool::new(false));
+        let task = tokio::spawn({
+            let (session, flag) = (Arc::clone(session), Arc::clone(&flag));
+            async move {
+                match session.receive_closed().await {
+                    Ok(ends) => {
+                        if std::pin::pin!(ends).next().await.is_some() {
+                            flag.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    Err(e) => tracing::warn!("the end of the sharing will go unnoticed: {e}"),
+                }
+            }
+        });
+        Self { flag, task }
+    }
+}
+
+impl Drop for Closed {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 impl Screen {

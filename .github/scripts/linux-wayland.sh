@@ -49,7 +49,12 @@ sleep 6
 DISPLAY=$VIEWER openbox & pids+=($!)
 shot desktop
 
-NEXDESK_PROFILE=host tezconnect > "$OUT/host.txt" 2>&1 & pids+=($!)
+# A desktop session tells its programs where XWayland is; here it is read from the log.
+xwayland=$(grep -oP 'Using public X11 display \K:[0-9]+' "$OUT/gnome-shell.txt" | head -1)
+xauth=$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2> /dev/null | head -1)
+echo "XWayland: ${xwayland:-none} ${xauth:-no key}"
+
+DISPLAY=$xwayland XAUTHORITY=$xauth NEXDESK_PROFILE=host tezconnect > "$OUT/host.txt" 2>&1 & pids+=($!)
 env -u WAYLAND_DISPLAY DISPLAY=$VIEWER GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 NEXDESK_PROFILE=viewer \
   tezconnect > "$OUT/viewer.txt" 2>&1 & pids+=($!)
 wait_for 30 "the host copy did not start" logged host "device identity loaded"

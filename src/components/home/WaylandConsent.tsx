@@ -40,17 +40,15 @@ export function WaylandConsent() {
   };
 
   return (
-    <div className="mt-4 flex max-w-[52ch] items-center justify-between gap-3 rounded-md border border-border bg-surface-2 px-3.5 py-3 text-[13px] leading-relaxed">
-      <p className="flex min-w-0 gap-2.5">
-        <MonitorUp className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
-        <span>
-          <span className="block font-medium">{t("home.waylandConsent.title")}</span>
-          <span className="block text-muted">{t("home.waylandConsent.help")}</span>
-        </span>
-      </p>
-      <Button variant="secondary" size="sm" className="shrink-0" disabled={asking} onClick={() => void ask()}>
-        {t("home.waylandConsent.allow")}
-      </Button>
+    <div className="mt-4 flex max-w-[52ch] gap-2.5 rounded-md border border-border bg-surface-2 px-3.5 py-3 text-[13px] leading-relaxed">
+      <MonitorUp className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
+      <div className="min-w-0">
+        <p className="font-medium">{t("home.waylandConsent.title")}</p>
+        <p className="text-muted">{t("home.waylandConsent.help")}</p>
+        <Button variant="secondary" size="sm" className="mt-2.5" disabled={asking} onClick={() => void ask()}>
+          {t("home.waylandConsent.allow")}
+        </Button>
+      </div>
     </div>
   );
 }
