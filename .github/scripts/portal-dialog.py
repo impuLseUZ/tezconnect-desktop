@@ -30,7 +30,9 @@ def in_dialog(node):
 def off(node):
     states = node.get_state_set()
     checkable = node.get_role_name() in ("check box", "radio button", "toggle button", "switch", "list item", "table cell")
-    return checkable and not states.contains(Atspi.StateType.CHECKED)
+    # A lone screen is chosen from the start; pressing it would take the choice back.
+    on = states.contains(Atspi.StateType.CHECKED) or states.contains(Atspi.StateType.PRESSED)
+    return checkable and not on
 
 
 act(lambda n: in_dialog(n) and off(n))

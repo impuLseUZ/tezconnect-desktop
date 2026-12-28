@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Works a headless GNOME desktop for the session test: keys, clicks and pictures.
 
-gnome.py key <keysym…> | click <x> <y> | shot <file.png> | tree | press <button name>
+gnome.py key <keysym…> | click <x> <y> | shot <file.png> | tree | press <button name> [<window title>]
 """
 import sys
 import time
@@ -95,11 +95,14 @@ def tree():
             print("  " * depth + node.get_role_name(), repr(node.get_name()), actions(node))
 
 
-def press(name):
+def press(name, title=""):
+    window = ""
     for node, _ in widgets():
-        if node.get_name() == name and actions(node):
+        if node.get_role_name() == "frame":
+            window = node.get_name() or ""
+        if node.get_name() == name and actions(node) and title in window:
             node.get_action_iface().do_action(0)
-            print("pressed", name)
+            print("pressed", name, "in", window)
             return
     sys.exit(f"no button called {name}")
 
@@ -114,6 +117,6 @@ elif command == "shot":
 elif command == "tree":
     tree()
 elif command == "press":
-    press(arguments[0])
+    press(*arguments)
 else:
     sys.exit(__doc__)

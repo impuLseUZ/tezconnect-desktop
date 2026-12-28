@@ -17,6 +17,7 @@ gnome() { timeout 40 python3 "$HERE/gnome.py" "$@"; }
 shot() { shots=$((shots + 1)); gnome shot "$OUT/$(printf %02d $shots)-$1.png" 2>> "$OUT/gnome-py.txt"; }
 finish() {
   shot end
+  timeout 10 pw-dump > "$OUT/pw-dump.json" 2>&1
   DISPLAY=$VIEWER import -window root "$OUT/viewer.png"
   cp -r "$LOGS" "$OUT/logs"
   kill "${pids[@]}" 2> /dev/null
@@ -39,6 +40,7 @@ done
 
 gsettings set org.gnome.desktop.interface toolkit-accessibility true
 gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
+dbus-monitor --session "path_namespace=/org/gnome/Mutter" "path_namespace=/org/freedesktop/portal" > "$OUT/dbus.txt" 2>&1 & pids+=($!)
 pipewire > "$OUT/pipewire.txt" 2>&1 & pids+=($!)
 wireplumber > "$OUT/wireplumber.txt" 2>&1 & pids+=($!)
 gnome-shell --headless --wayland --wayland-display "$WAYLAND_DISPLAY" --virtual-monitor 1280x800 --unsafe-mode \
@@ -65,6 +67,17 @@ wait_for 30 "no viewer window" env DISPLAY=$VIEWER xdotool search --onlyvisible 
 sleep 6
 shot host-window
 
+# Consent ahead of time: the desktop's window comes now and not at the connection.
+gnome press Allow || fail "the home page has no Allow button"
+sleep 5
+shot portal
+gnome tree > "$OUT/tree-portal.txt" 2>&1
+# The virtual screen, the switch for control, then the button.
+python3 "$HERE/portal-dialog.py" > "$OUT/portal-dialog.txt" 2>&1
+sleep 2
+shot answered
+wait_for 15 "the desktop's answer did not arrive" test -s "$DATA/host/screen-share.token"
+
 id=$(cat "$LOGS"/host/*.log | grep -oP 'device identity loaded remote_id=\K[0-9 ]+' | tr -d ' ')
 window=$(DISPLAY=$VIEWER xdotool search --onlyvisible --name '^Tez Connect$' | tail -1)
 DISPLAY=$VIEWER xdotool windowactivate --sync "$window" mousemove --window "$window" 820 94 click 1
@@ -73,15 +86,7 @@ DISPLAY=$VIEWER xdotool key Return
 
 sleep 6
 shot request
-gnome tree > "$OUT/tree-request.txt" 2>&1
-gnome press Allow || fail "the request has no Allow button"
-sleep 6
-shot portal
-gnome tree > "$OUT/tree-portal.txt" 2>&1
-# The virtual screen, the switch for control, then the button.
-python3 "$HERE/portal-dialog.py" > "$OUT/portal-dialog.txt" 2>&1
-sleep 2
-shot answered
+gnome press Allow "connection request" || fail "the request has no Allow button"
 wait_for 20 "the host shares no picture" logged host "stream started"
 wait_for 30 "the viewer shows no picture" logged viewer "viewer UI: the host allowed control"
 
@@ -92,6 +97,9 @@ shot terminal
 DISPLAY=$VIEWER import -window root "$OUT/session.png"
 window=$(DISPLAY=$VIEWER xdotool search --onlyvisible --name '^Tez Connect$' | tail -1)
 DISPLAY=$VIEWER xdotool windowactivate --sync "$window" mousemove --window "$window" 560 400 click 1
+sleep 0.5
+# This machine has no keyboard: GNOME makes one at the first key and loses that key.
+DISPLAY=$VIEWER xdotool key shift
 sleep 0.5
 DISPLAY=$VIEWER xdotool type --delay 60 "salom 123"
 DISPLAY=$VIEWER xdotool key Return

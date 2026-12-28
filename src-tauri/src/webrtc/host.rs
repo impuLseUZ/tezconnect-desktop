@@ -1546,11 +1546,12 @@ mod tests {
                     if events.contains(&PeerEvent::InputOpen) {
                         assert!(viewer.send_input_message("hello").unwrap().0);
                     }
+                    seen.extend(events);
                     if video {
-                        viewer.request_keyframe().unwrap();
+                        // It may learn of the restart's success here as well.
+                        seen.extend(viewer.request_keyframe().unwrap());
                     }
                     after_restart += usize::from(video && seen.contains(&PeerEvent::Reconnected));
-                    seen.extend(events);
                 }
                 () = tokio::time::sleep_until(host.deadline().into()) => at_host.extend(host.handle_timeout().unwrap()),
                 () = tokio::time::sleep_until(viewer.deadline().into()) => seen.extend(viewer.handle_timeout().unwrap()),

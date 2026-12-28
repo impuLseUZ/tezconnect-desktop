@@ -228,7 +228,9 @@ pub async fn ask_screen_consent() -> AppResult<ScreenConsent> {
         use crate::linux::portal::{Desktop, Refusal, current, is_remembered};
         // Being shared right now: it was agreed to.
         if current().is_none() {
-            match Desktop::open(std::future::pending()).await {
+            // GNOME gives no answer when its window is confirmed without a screen.
+            let too_long = tokio::time::sleep(std::time::Duration::from_secs(180));
+            match Desktop::open(too_long).await {
                 Ok(desktop) => desktop.close().await,
                 Err(Refusal::Declined) => return Ok(ScreenConsent::Declined),
                 Err(Refusal::Failed(e)) => return Err(e),
