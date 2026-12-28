@@ -20,7 +20,7 @@ impl MediaSink for Sink {
 
 #[test]
 fn pictures_of_the_screen_can_be_decoded() {
-    if !crate::linux::can_host() {
+    if !crate::linux::on_x11() {
         return;
     }
     let (tx, frames) = channel();

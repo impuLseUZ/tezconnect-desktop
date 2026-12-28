@@ -39,6 +39,8 @@ pub fn received_dir(app: &AppHandle) -> AppResult<PathBuf> {
     let downloads = app
         .path()
         .download_dir()
+        // Linux desktops need not name one.
+        .or_else(|e| if cfg!(target_os = "linux") { Ok(app.path().home_dir()?.join("Downloads")) } else { Err(e) })
         .map_err(|e| AppError::Platform(format!("no Downloads folder: {e}")))?;
     Ok(downloads.join(RECEIVED_FOLDER))
 }

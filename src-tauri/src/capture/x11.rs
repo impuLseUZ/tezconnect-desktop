@@ -203,7 +203,7 @@ impl X11Capture {
             Some(cursor) => blend(cursor, self.pointer, origin, data, width, height),
             None => Vec::new(),
         };
-        picture.fill(&Pixels { data, stride: width * 4, width, height });
+        picture.fill(&Pixels { data, stride: width * 4, width, height, red_first: false });
         for (at, pixel) in covered {
             data[at..at + 4].copy_from_slice(&pixel);
         }
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn shows_windows_and_the_pointer_and_rests_while_nothing_changes() {
-        if !crate::linux::can_host() {
+        if !crate::linux::on_x11() {
             return;
         }
         let monitor = monitors().unwrap().remove(0);

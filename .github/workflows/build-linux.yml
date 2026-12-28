@@ -27,7 +27,7 @@ concurrency:
 env:
   BUILD_PACKAGES: >-
     libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
-    libdbus-1-dev build-essential file patchelf xdg-utils nasm
+    libdbus-1-dev libpipewire-0.3-dev libclang-dev build-essential file patchelf xdg-utils nasm
 
 jobs:
   test:
@@ -116,6 +116,44 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-session-${{ github.sha }}
+          path: session
+          if-no-files-found: warn
+          retention-days: 7
+
+  # The same session with a Wayland host, on the desktop most people have.
+  wayland:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tez-connect-linux-x86_64-${{ github.sha }}
+          path: packages
+
+      - name: Install GNOME and the .deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $(find "$PWD/packages" -name "*.deb") \
+            gnome-shell xwayland xdg-desktop-portal xdg-desktop-portal-gnome pipewire wireplumber \
+            at-spi2-core gir1.2-atspi-2.0 python3-gi dbus dbus-x11 gsettings-desktop-schemas \
+            xvfb openbox xdotool xclip wl-clipboard foot imagemagick fonts-dejavu-core
+          echo "127.0.0.1 go.tezconnect.uz" | sudo tee -a /etc/hosts
+
+      - name: A session with a Wayland host
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) WAYLAND_DISPLAY=tez-0
+          export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME
+          unset DISPLAY
+          chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- bash .github/scripts/linux-wayland.sh "$PWD/session"
+
+      - name: Upload the pictures and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-wayland-${{ github.sha }}
           path: session
           if-no-files-found: warn
           retention-days: 7

@@ -2,7 +2,7 @@
 //!
 //! Platform-neutral types live here; the Windows implementation (Windows Graphics
 //! Capture on a shared D3D11 device) lives in `windows`, the macOS one
-//! (ScreenCaptureKit) in `macos`, the Linux one for X11 in `x11`. All enumerate monitors, start a capture that
+//! (ScreenCaptureKit) in `macos`, the Linux ones in `x11` and, for Wayland, `pipewire`. All enumerate monitors, start a capture that
 //! publishes the latest frame into a `FrameSlot`, and stop and release on drop.
 
 use serde::Serialize;
@@ -15,6 +15,9 @@ pub mod macos;
 
 #[cfg(any(target_os = "linux", test))]
 pub mod i420;
+
+#[cfg(target_os = "linux")]
+pub mod pipewire;
 
 #[cfg(target_os = "linux")]
 pub mod x11;

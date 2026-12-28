@@ -11,7 +11,7 @@ pub mod tray;
 pub mod window;
 
 /// Whether this computer can share its screen (host a session): Windows, macOS and Linux
-/// with an X11 desktop. Elsewhere Tez Connect can only connect to other computers,
+/// with a desktop. Elsewhere Tez Connect can only connect to other computers,
 /// incoming connections are off on the server and refused on the LAN.
 pub fn can_host() -> bool {
     #[cfg(target_os = "linux")]

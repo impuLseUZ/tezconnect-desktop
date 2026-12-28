@@ -8,21 +8,40 @@ use std::time::{Duration, Instant};
 use super::stats::{ProcessMonitor, StatsWindow};
 use super::{EndReason, MediaSink, Next, PipelineConfig, PipelineControl, StreamInfo, follow_monitor};
 use crate::capture::i420::I420;
-use crate::capture::x11::{X11Capture, monitors};
+use crate::capture::pipewire::PipeWireCapture;
+use crate::capture::x11::{self, X11Capture};
 use crate::capture::{CaptureEnd, MonitorInfo};
 use crate::encoder::openh264::{MAX_SIDES, SoftwareEncoder};
 use crate::encoder::{EncodedFrame, EncoderConfig, fit_even, h264, target_bitrate};
 use crate::error::{AppError, AppResult};
+use crate::linux::on_wayland;
+use crate::linux::portal::{self, Desktop, Refusal};
 
 /// How long the screen may stay unchanged before the last picture is sent again, so a
 /// viewer that joins or recovers still gets one.
 const IDLE_REFRESH: Duration = Duration::from_secs(1);
 
 pub fn run(config: PipelineConfig, mut sink: impl MediaSink, control: Arc<PipelineControl>) {
-    let run = Run { config, control, cpu: cpu_name(), epoch: Instant::now() };
-    let mut process = ProcessMonitor::new();
-    let result = follow_monitor(run.config.monitor_id.clone(), monitors, |monitor, delivered| {
-        share(&run, monitor, &mut sink, &mut process, delivered)
+    let result = open_desktop(&control).and_then(|desktop| {
+        let desktop = match desktop {
+            Wayland::Shared(desktop) => Some(desktop),
+            Wayland::Declined => return Ok(EndReason::Stopped),
+            Wayland::No => None,
+        };
+        let run = Run { config, control, cpu: cpu_name(), epoch: Instant::now(), desktop };
+        let mut process = ProcessMonitor::new();
+        let result = follow_monitor(run.config.monitor_id.clone(), monitors, |monitor, delivered| {
+            share(&run, monitor, &mut sink, &mut process, delivered)
+        });
+        match &run.desktop {
+            // Stopped from the desktop's own panel: the person here ended it.
+            Some(desktop) if desktop.is_closed() => Ok(EndReason::Stopped),
+            Some(desktop) => {
+                tauri::async_runtime::block_on(desktop.close());
+                result
+            }
+            None => result,
+        }
     });
     let reason = result.unwrap_or_else(|e| {
         tracing::error!("media pipeline failed: {e}");
@@ -32,6 +51,39 @@ pub fn run(config: PipelineConfig, mut sink: impl MediaSink, control: Arc<Pipeli
     sink.on_ended(&reason);
 }
 
+/// The monitors that can be shared: in a Wayland session the ones its person chose, so
+/// none until then.
+pub fn monitors() -> AppResult<Vec<MonitorInfo>> {
+    if on_wayland() { Ok(portal::current().map(|d| d.monitors()).unwrap_or_default()) } else { x11::monitors() }
+}
+
+enum Wayland {
+    /// This is an X11 session.
+    No,
+    Shared(Arc<Desktop>),
+    Declined,
+}
+
+/// In a Wayland session, asks the person there to share the screen.
+fn open_desktop(control: &Arc<PipelineControl>) -> AppResult<Wayland> {
+    if !on_wayland() {
+        return Ok(Wayland::No);
+    }
+    let stopped = async {
+        while !control.stop.load(Ordering::Relaxed) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    match tauri::async_runtime::block_on(Desktop::open(stopped)) {
+        Ok(desktop) => Ok(Wayland::Shared(desktop)),
+        Err(Refusal::Declined) => {
+            tracing::info!("the desktop's request to share the screen was declined");
+            Ok(Wayland::Declined)
+        }
+        Err(Refusal::Failed(e)) => Err(e),
+    }
+}
+
 /// What stays the same when another monitor is shared.
 struct Run {
     config: PipelineConfig,
@@ -39,6 +91,37 @@ struct Run {
     cpu: String,
     /// Frame times count from here, so they keep growing across monitors.
     epoch: Instant,
+    /// The shared Wayland desktop.
+    desktop: Option<Arc<Desktop>>,
+}
+
+/// Where the pictures come from.
+enum Capture {
+    X11(X11Capture),
+    PipeWire(PipeWireCapture),
+}
+
+impl Capture {
+    /// Starts capturing; `monitor` gets the size its pictures turn out to have.
+    fn start(run: &Run, monitor: &mut MonitorInfo) -> AppResult<Self> {
+        let Some(desktop) = &run.desktop else {
+            return X11Capture::start(monitor, run.config.fps).map(Self::X11);
+        };
+        let gone = || AppError::Platform("this screen is not shared any more".into());
+        let node = desktop.node(&monitor.id).ok_or_else(gone)?;
+        let remote = tauri::async_runtime::block_on(desktop.pipewire())?;
+        let capture = PipeWireCapture::start(remote, node, run.config.fps, stream_size)?;
+        desktop.set_pixels(node, capture.size);
+        *monitor = desktop.monitors().into_iter().find(|m| m.id == monitor.id).ok_or_else(gone)?;
+        Ok(Self::PipeWire(capture))
+    }
+
+    fn next(&mut self, picture: &mut I420) -> Result<bool, CaptureEnd> {
+        match self {
+            Self::X11(capture) => capture.next(picture),
+            Self::PipeWire(capture) => capture.next(picture),
+        }
+    }
 }
 
 /// Captures and encodes one monitor until it is told to stop or switch.
@@ -50,8 +133,10 @@ fn share(
     delivered: &mut bool,
 ) -> AppResult<Next> {
     let (config, control) = (&run.config, &*run.control);
-    let (width, height) = stream_size(monitor);
-    let mut capture = X11Capture::start(monitor, config.fps)?;
+    let mut monitor = monitor.clone();
+    let mut capture = Capture::start(run, &mut monitor)?;
+    let monitor = &monitor;
+    let (width, height) = stream_size(monitor.width, monitor.height);
     let mut encoder = SoftwareEncoder::new(
         EncoderConfig {
             width,
@@ -111,11 +196,11 @@ fn share(
     }
 }
 
-/// The monitor's size, made smaller if the encoder does not take it.
-fn stream_size(monitor: &MonitorInfo) -> (u32, u32) {
+/// A monitor's size, made smaller if the encoder does not take it.
+fn stream_size(width: u32, height: u32) -> (u32, u32) {
     let (long, short) = MAX_SIDES;
-    let (max_w, max_h) = if monitor.width >= monitor.height { (long, short) } else { (short, long) };
-    fit_even(monitor.width, monitor.height, max_w, max_h)
+    let (max_w, max_h) = if width >= height { (long, short) } else { (short, long) };
+    fit_even(width, height, max_w, max_h)
 }
 
 /// Hands a frame to the sink, announcing the stream before its first one. Returns

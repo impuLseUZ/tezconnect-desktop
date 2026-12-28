@@ -43,7 +43,10 @@ impl I420 {
             .enumerate();
         std::thread::scope(|scope| {
             for (index, (y, (u, v))) in bands {
-                let mut band = move || band(source, (width, height), index * pairs * 2, y, u, v);
+                let mut band = move || {
+                    let convert = if source.red_first { band::<2, 0> } else { band::<0, 2> };
+                    convert(source, (width, height), index * pairs * 2, y, u, v);
+                };
                 if threads == 1 {
                     band();
                 } else {
@@ -57,16 +60,26 @@ impl I420 {
 const MAX_THREADS: usize = 4;
 const THREADS_FROM: usize = 1280 * 720;
 
-/// Pixels as X11 and PipeWire give them: B, G, R and an unused byte.
+/// Pixels as X11 and PipeWire give them: four bytes, the last one unused.
 pub struct Pixels<'a> {
     pub data: &'a [u8],
     pub stride: usize,
     pub width: usize,
     pub height: usize,
+    /// R, G, B instead of B, G, R.
+    pub red_first: bool,
 }
 
-/// Converts the lines from `first` on that fit in `y`, `u` and `v`.
-fn band(source: &Pixels<'_>, size: (usize, usize), first: usize, y: &mut [u8], u: &mut [u8], v: &mut [u8]) {
+/// Converts the lines from `first` on that fit in `y`, `u` and `v`; `BLUE` and `RED` are
+/// where in a pixel these are.
+fn band<const BLUE: usize, const RED: usize>(
+    source: &Pixels<'_>,
+    size: (usize, usize),
+    first: usize,
+    y: &mut [u8],
+    u: &mut [u8],
+    v: &mut [u8],
+) {
     let (width, height) = size;
     let mut scaler = (source.width != width || source.height != height).then(|| Scaler::new(source, size));
     let half = width / 2;
@@ -81,11 +94,11 @@ fn band(source: &Pixels<'_>, size: (usize, usize), first: usize, y: &mut [u8], u
             }
         };
         let (y0, y1) = y.split_at_mut(width);
-        luma(upper, y0);
-        luma(lower, y1);
+        luma::<BLUE, RED>(upper, y0);
+        luma::<BLUE, RED>(lower, y1);
         for (((a, b), u), v) in upper.as_chunks::<8>().0.iter().zip(lower.as_chunks::<8>().0).zip(u).zip(v) {
             let sum = |c: usize| i32::from(a[c]) + i32::from(a[c + 4]) + i32::from(b[c]) + i32::from(b[c + 4]);
-            let (blue, green, red) = (sum(0), sum(1), sum(2));
+            let (blue, green, red) = (sum(BLUE), sum(1), sum(RED));
             // The sums are of four pixels: two bits more to shift away.
             *u = (((-6596 * red - 22189 * green + 28785 * blue + (1 << 17)) >> 18) + 128) as u8;
             *v = (((28784 * red - 26145 * green - 2639 * blue + (1 << 17)) >> 18) + 128) as u8;
@@ -93,9 +106,9 @@ fn band(source: &Pixels<'_>, size: (usize, usize), first: usize, y: &mut [u8], u
     }
 }
 
-fn luma(line: &[u8], out: &mut [u8]) {
+fn luma<const BLUE: usize, const RED: usize>(line: &[u8], out: &mut [u8]) {
     for (p, y) in line.as_chunks::<4>().0.iter().zip(out) {
-        let (blue, green, red) = (u32::from(p[0]), u32::from(p[1]), u32::from(p[2]));
+        let (blue, green, red) = (u32::from(p[BLUE]), u32::from(p[1]), u32::from(p[RED]));
         *y = (((11966 * red + 40254 * green + 4064 * blue + (1 << 15)) >> 16) + 16) as u8;
     }
 }
@@ -156,7 +169,7 @@ mod tests {
 
     fn convert(data: &[u8], from: (usize, usize), to: (usize, usize)) -> I420 {
         let mut picture = I420::new(to.0, to.1);
-        picture.fill(&Pixels { data, stride: from.0 * 4, width: from.0, height: from.1 });
+        picture.fill(&Pixels { data, stride: from.0 * 4, width: from.0, height: from.1, red_first: false });
         picture
     }
 
@@ -180,6 +193,15 @@ mod tests {
     }
 
     #[test]
+    fn red_may_come_first() {
+        let usual = convert(&flat(8, 4, [10, 90, 200]), (8, 4), (8, 4));
+        let mut other = I420::new(8, 4);
+        let data = flat(8, 4, [200, 90, 10]);
+        other.fill(&Pixels { data: &data, stride: 32, width: 8, height: 4, red_first: true });
+        assert_eq!(usual, other);
+    }
+
+    #[test]
     fn bands_and_padded_lines_give_the_same_picture() {
         // Big enough for several threads; every line ends in padding that must not show.
         let (width, height, stride) = (1280, 722, 1280 * 4 + 64);
@@ -191,7 +213,7 @@ mod tests {
             }
         }
         let mut picture = I420::new(width, height);
-        picture.fill(&Pixels { data: &data, stride, width, height });
+        picture.fill(&Pixels { data: &data, stride, width, height, red_first: false });
         let (y, u, _) = picture.planes();
         for row in 0..height {
             let grey = 16 + ((row % 200) * 219 + 127) / 255;

@@ -97,7 +97,7 @@ pub use hook::KeyGrab;
 /// Other systems keep their system shortcuts.
 #[cfg(not(windows))]
 #[derive(Default)]
-pub struct KeyGrab;
+pub struct KeyGrab(());
 
 #[cfg(not(windows))]
 impl KeyGrab {

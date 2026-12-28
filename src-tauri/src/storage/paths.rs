@@ -56,6 +56,12 @@ impl AppPaths {
         self.data_dir.join("server-credentials.dat")
     }
 
+    /// The Wayland desktop's permission to share its screen again without asking.
+    #[cfg(target_os = "linux")]
+    pub fn screen_share_token_file(&self) -> PathBuf {
+        self.data_dir.join("screen-share.token")
+    }
+
     /// Log directory honoring a user override from settings.
     pub fn log_dir(&self, custom: Option<&Path>) -> PathBuf {
         custom

@@ -242,7 +242,7 @@ pub fn monitors() -> AppResult<Vec<MonitorInfo>> {
     }
     #[cfg(target_os = "linux")]
     {
-        crate::capture::x11::monitors()
+        linux::monitors()
     }
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {

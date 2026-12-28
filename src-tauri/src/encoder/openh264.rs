@@ -9,7 +9,7 @@ use openh264::encoder::{
 };
 use openh264::formats::YUVSource;
 use openh264::{OpenH264API, Timestamp};
-use openh264_sys2::{ENCODER_OPTION_BITRATE, ENCODER_OPTION_MAX_BITRATE, SBitrateInfo, SPATIAL_LAYER_ALL};
+use openh264_sys2::{ENCODER_OPTION_BITRATE, ENCODER_OPTION_MAX_BITRATE, SBitrateInfo, SPATIAL_LAYER_0};
 
 use super::{EncodedFrame, EncoderConfig, EncoderInfo};
 use crate::capture::i420::I420;
@@ -23,6 +23,8 @@ pub struct SoftwareEncoder {
     pub config: EncoderConfig,
     pub info: EncoderInfo,
     epoch: Instant,
+    /// The bitrate the encoder works with; `config` has the wanted one.
+    applied_bps: u32,
 }
 
 fn failed(e: impl std::fmt::Display) -> AppError {
@@ -46,7 +48,7 @@ impl SoftwareEncoder {
             .vui(VuiConfig::bt709());
         let encoder = Encoder::with_api_config(OpenH264API::from_source(), settings).map_err(failed)?;
         let info = EncoderInfo { name: "OpenH264".into(), hardware: false };
-        Ok(Self { encoder, config, info, epoch })
+        Ok(Self { encoder, applied_bps: config.bitrate_bps, config, info, epoch })
     }
 
     /// Encodes one picture; `None` when the encoder made nothing of it.
@@ -61,6 +63,10 @@ impl SoftwareEncoder {
             .map_err(failed)?;
         let kind = stream.frame_type();
         let data = stream.to_vec();
+        // Only now, because it takes settings from its first picture on.
+        if self.applied_bps != self.config.bitrate_bps {
+            self.apply_bitrate();
+        }
         if data.is_empty() || kind == FrameType::Skip {
             return Ok(None);
         }
@@ -72,11 +78,17 @@ impl SoftwareEncoder {
         }))
     }
 
+    /// Counts from the picture after the next one.
     pub fn set_bitrate(&mut self, bitrate_bps: u32) {
-        let up = bitrate_bps > self.config.bitrate_bps;
         self.config.bitrate_bps = bitrate_bps;
+    }
+
+    fn apply_bitrate(&mut self) {
+        let bitrate_bps = self.config.bitrate_bps;
+        let up = bitrate_bps > std::mem::replace(&mut self.applied_bps, bitrate_bps);
         let mut info = SBitrateInfo {
-            iLayer: SPATIAL_LAYER_ALL,
+            // The only layer: for "all" of them the limits would not follow.
+            iLayer: SPATIAL_LAYER_0,
             iBitrate: i32::try_from(bitrate_bps).unwrap_or(i32::MAX),
         };
         // The limit must never be below the target.
@@ -126,13 +138,13 @@ mod tests {
         EncoderConfig { width: 1280, height: 720, fps: 30, bitrate_bps, gop: 150 }
     }
 
-    /// Noise: as hard to encode as it gets.
+    /// Faint noise: lost in coarse pictures, dear in fine ones.
     fn noise(seed: u32) -> I420 {
         let mut picture = I420::new(1280, 720);
         let mut n = seed | 1;
         for p in &mut picture.data {
             n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            *p = 40 + (n >> 24) as u8 / 2;
+            *p = 120 + (n >> 24) as u8 / 16;
         }
         picture
     }

@@ -1,4 +1,7 @@
-//! What the Linux code shares: which kind of desktop this is, and connections to X11.
+//! What the Linux code shares: which kind of desktop this is, connections to X11 and the
+//! portal of a Wayland desktop.
+
+pub mod portal;
 
 use std::fmt::Display;
 
@@ -9,13 +12,21 @@ use crate::error::{AppError, AppResult};
 /// Whether the person here is in a Wayland session. X11 programs run there too, but see
 /// neither the screen nor other programs' input.
 pub fn on_wayland() -> bool {
-    let set = |name| std::env::var_os(name).is_some_and(|v: std::ffi::OsString| !v.is_empty());
-    set("WAYLAND_DISPLAY")
+    is_set("WAYLAND_DISPLAY")
+}
+
+/// Whether the person here is in an X11 session.
+pub fn on_x11() -> bool {
+    !on_wayland() && is_set("DISPLAY")
+}
+
+fn is_set(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
 
 /// Whether this desktop's screen can be shared.
 pub fn can_host() -> bool {
-    !on_wayland() && std::env::var_os("DISPLAY").is_some_and(|v| !v.is_empty())
+    on_wayland() || on_x11()
 }
 
 /// A new connection to the X server and its screen's number.

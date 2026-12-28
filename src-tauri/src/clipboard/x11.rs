@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn text_goes_from_one_program_to_another() {
-        if !crate::linux::can_host() {
+        if !crate::linux::on_x11() {
             return;
         }
         let (here, there) = (Clipboard::open().unwrap(), Clipboard::open().unwrap());

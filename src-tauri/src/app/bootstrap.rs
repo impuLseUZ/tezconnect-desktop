@@ -23,6 +23,8 @@ pub fn setup(app: &mut App) -> AppResult<()> {
     let handle = app.handle().clone();
     let paths = AppPaths::resolve(&handle)?;
     std::fs::create_dir_all(&paths.data_dir)?;
+    #[cfg(target_os = "linux")]
+    crate::linux::portal::remember_in(paths.screen_share_token_file());
 
     let settings = Settings::load(&paths.settings_file())?;
     let wanted_log_dir = paths.log_dir(settings.log_dir.as_deref());
