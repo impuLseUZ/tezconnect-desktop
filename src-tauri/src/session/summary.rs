@@ -68,7 +68,7 @@ impl SummaryWindow {
             cpu_avg: self.cpu_sum / n as f32,
             cpu_max: self.cpu_max,
             memory_mb: self.memory,
-            rtt_ms_avg: (self.rtt_samples > 0).then(|| self.rtt_sum / self.rtt_samples as f32),
+            rtt_ms_avg: (self.rtt_samples > 0).then_some(self.rtt_sum / self.rtt_samples as f32),
             loss_percent_max: self.loss_max,
         };
         *self = Self::default();

@@ -78,11 +78,11 @@ pub fn run_from_args() -> Option<i32> {
 /// allows all of this.
 #[cfg(not(windows))]
 #[derive(Debug, Clone, Default)]
-pub struct Elevated;
+pub struct Elevated(());
 
 #[cfg(not(windows))]
 impl Elevated {
     pub fn connect() -> Self {
-        Self
+        Self(())
     }
 }

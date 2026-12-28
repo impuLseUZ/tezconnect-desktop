@@ -157,7 +157,7 @@ mod tests {
         conn.set_input_focus(InputFocus::PARENT, window, x11rb::CURRENT_TIME).unwrap().check().unwrap();
 
         let key = |code: &str, down| RawInput::Key { key: scan_code(code).unwrap(), down };
-        let injector = Injector::start(crate::service::Elevated).unwrap();
+        let injector = Injector::start(crate::service::Elevated::default()).unwrap();
         injector.inject(vec![
             RawInput::MoveTo { x: 620, y: 330 },
             RawInput::Button { button: Button::Left, down: true },

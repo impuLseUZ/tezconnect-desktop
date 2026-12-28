@@ -24,7 +24,7 @@ fn pictures_of_the_screen_can_be_decoded() {
         return;
     }
     let (tx, frames) = channel();
-    let config = PipelineConfig { monitor_id: None, fps: 30, quality: VideoQuality::Balanced, elevated: Elevated };
+    let config = PipelineConfig { monitor_id: None, fps: 30, quality: VideoQuality::Balanced, elevated: Elevated::default() };
     let pipeline = start(config, Sink(tx)).unwrap();
     let wait = std::time::Duration::from_secs(10);
     let first = frames.recv_timeout(wait).unwrap();

@@ -91,8 +91,14 @@ async fn shows_what_the_host_sends() {
 
     viewer.close(id);
     assert!(viewer.picture(id).await.is_err());
-    let seen: Vec<_> = events.iter().collect();
+    let closed = ViewerEvent::State { state: "closed", relayed: false };
+    let mut seen: Vec<_> = Vec::new();
+    while !seen.contains(&closed) {
+        assert!(Instant::now() < until, "it did not close");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        seen.extend(events.try_iter());
+    }
     assert!(seen.contains(&ViewerEvent::State { state: "connected", relayed: false }));
     assert!(seen.contains(&ViewerEvent::Channel { label: "input", open: true }));
-    assert_eq!(seen.last(), Some(&ViewerEvent::State { state: "closed", relayed: false }));
+    assert_eq!(seen.last(), Some(&closed));
 }
