@@ -97,7 +97,7 @@ struct Run {
 
 /// Where the pictures come from.
 enum Capture {
-    X11(X11Capture),
+    X11(Box<X11Capture>),
     PipeWire(PipeWireCapture),
 }
 
@@ -105,7 +105,7 @@ impl Capture {
     /// Starts capturing; `monitor` gets the size its pictures turn out to have.
     fn start(run: &Run, monitor: &mut MonitorInfo) -> AppResult<Self> {
         let Some(desktop) = &run.desktop else {
-            return X11Capture::start(monitor, run.config.fps).map(Self::X11);
+            return X11Capture::start(monitor, run.config.fps).map(|c| Self::X11(Box::new(c)));
         };
         let gone = || AppError::Platform("this screen is not shared any more".into());
         let node = desktop.node(&monitor.id).ok_or_else(gone)?;

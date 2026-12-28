@@ -27,11 +27,12 @@ export function WaylandConsent() {
     try {
       const answer = await appService.askScreenConsent();
       if (answer === "remembered") {
-        setConsent(true);
         toast.success(t("home.waylandConsent.done"));
       } else if (answer === "once") {
         toast.info(t("home.waylandConsent.everyTime"));
       }
+      // Asking again would change nothing on a desktop that remembers no answer.
+      if (answer !== "declined") setConsent(true);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {

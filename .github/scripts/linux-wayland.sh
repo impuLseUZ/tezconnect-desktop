@@ -83,7 +83,6 @@ wait_for 20 "the host shares no picture" logged host "stream started"
 wait_for 30 "the viewer shows no picture" logged viewer "viewer UI: the host allowed control"
 
 typed=$(mktemp)
-gnome-terminal --version > /dev/null 2>&1
 foot -e sh -c "cat > $typed" > "$OUT/foot.txt" 2>&1 & pids+=($!)
 sleep 4
 shot terminal

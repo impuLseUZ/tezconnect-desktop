@@ -68,7 +68,7 @@ jobs:
       - name: Rust unit tests
         if: success() || failure()
         working-directory: src-tauri
-        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo test --lib
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" cargo test --lib
 
   linux:
     runs-on: ubuntu-22.04
@@ -141,7 +141,8 @@ jobs:
       - name: Install GNOME and the .deb
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends $(find "$PWD/packages" -name "*.deb") \
+          find packages -name "*.deb" -exec cp {} "$RUNNER_TEMP/tez-connect.deb" \;
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP/tez-connect.deb" \
             gnome-shell xwayland xdg-desktop-portal xdg-desktop-portal-gnome pipewire wireplumber \
             at-spi2-core gir1.2-atspi-2.0 python3-gi dbus dbus-x11 gsettings-desktop-schemas \
             xvfb openbox xdotool xclip wl-clipboard foot imagemagick fonts-dejavu-core
