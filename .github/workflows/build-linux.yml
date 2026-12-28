@@ -148,6 +148,22 @@ jobs:
             xvfb openbox xdotool xclip wl-clipboard foot imagemagick fonts-dejavu-core
           echo "127.0.0.1 go.tezconnect.uz" | sudo tee -a /etc/hosts
 
+      - name: The AppImage starts on a newer system
+        run: |
+          mkdir -p session "$RUNNER_TEMP/appimage" && cd "$RUNNER_TEMP/appimage"
+          find "$GITHUB_WORKSPACE/packages" -name "*.AppImage" -exec cp {} tez.AppImage \;
+          chmod +x tez.AppImage && ./tez.AppImage --appimage-extract > /dev/null
+          # The library must be the system's own: it loads the system's plugins.
+          if find squashfs-root -name "libpipewire*" | grep .; then
+            echo "::error::The AppImage carries its own PipeWire"; exit 1
+          fi
+          xvfb-run -a -s "-screen 0 1280x800x24 -noreset" bash -c '
+            NEXDESK_PROFILE=appimage squashfs-root/AppRun > "$GITHUB_WORKSPACE/session/appimage.txt" 2>&1 &
+            timeout 40 xdotool search --sync --onlyvisible --name "^Tez Connect$" || exit 1
+            sleep 4
+            import -window root "$GITHUB_WORKSPACE/session/appimage.png"
+            kill $!'
+
       - name: A session with a Wayland host
         run: |
           export XDG_RUNTIME_DIR=$(mktemp -d) WAYLAND_DISPLAY=tez-0

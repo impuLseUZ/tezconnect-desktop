@@ -71,7 +71,7 @@ DISPLAY=$VIEWER xdotool key Return
 sleep 6
 shot request
 gnome tree > "$OUT/tree-request.txt" 2>&1
-gnome press Accept || gnome key Tab Return
+gnome press Allow || fail "the request has no Allow button"
 sleep 6
 shot portal
 gnome tree > "$OUT/tree-portal.txt" 2>&1
