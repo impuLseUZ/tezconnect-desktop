@@ -33,7 +33,7 @@ user intent through typed IPC commands. The frontend never touches the OS direct
 | `app::bootstrap` | Startup order: resolve paths → load settings → init logging → load identity/history → manage state → tray → network monitor → show window (unless started hidden by autostart). |
 | `app::tray` | Tray icon with *Show* / *Quit* in the interface language (`app::texts`); tooltip shows the Remote ID. |
 | `app::window` | Close-to-tray behaviour driven by `Settings::close_to_tray`; closing the request window declines. |
-| `app::CAN_HOST` | `true` on Windows and macOS: elsewhere the app only connects out; incoming connections are off on the server and refused on the LAN, host settings are hidden. |
+| `app::can_host()` | `true` on Windows, macOS and a Linux desktop: elsewhere the app only connects out; incoming connections are off on the server and refused on the LAN, host settings are hidden. |
 | `app::permissions` | macOS «Screen Recording» and «Accessibility» (`CGPreflight…`/`CGRequest…Access`); commands `get_host_permissions` / `request_host_permission`, which opens the System Settings page once macOS stops prompting ([MACOS.md](MACOS.md)). |
 | `app::package` | Installed as MSIX (Microsoft Store): detects the package identity, start at sign-in through the package's `StartupTask`, no website update check (the Store updates). See [STORE.md](STORE.md). |
 | `app::approval` | Separate always-on-top window (`approval`, route `#/approval`) for an incoming request; same WebView2 arguments as the main window; closed when the approval step ends. |

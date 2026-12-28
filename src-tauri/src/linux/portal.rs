@@ -26,6 +26,16 @@ pub fn remember_in(file: PathBuf) {
     let _ = TOKEN_FILE.set(file);
 }
 
+/// Whether the desktop gave a token to share again without asking.
+pub fn is_remembered() -> bool {
+    stored_token().is_some()
+}
+
+fn stored_token() -> Option<String> {
+    let token = std::fs::read_to_string(TOKEN_FILE.get()?).ok()?;
+    Some(token.trim().to_owned()).filter(|t| !t.is_empty())
+}
+
 /// The desktop that is being shared now.
 pub fn current() -> Option<Arc<Desktop>> {
     lock(&CURRENT).upgrade()
@@ -178,8 +188,8 @@ impl Access {
 
     /// Shows the desktop's window; gives the shared screens and a flag for their end.
     async fn ask(&mut self, cast: &Screencast) -> ashpd::Result<(Vec<Stream>, Arc<AtomicBool>)> {
-        let token = TOKEN_FILE.get().and_then(|file| std::fs::read_to_string(file).ok());
-        let token = token.as_deref().map(str::trim).filter(|t| !t.is_empty());
+        let token = stored_token();
+        let token = token.as_deref();
         let keep = PersistMode::ExplicitlyRevoked;
         let embedded = cast.available_cursor_modes().await.is_ok_and(|modes| modes.contains(CursorMode::EMBEDDED));
         let sources = SelectSourcesOptions::default()

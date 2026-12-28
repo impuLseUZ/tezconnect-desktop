@@ -8,6 +8,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useAvailability } from "@/hooks/useAvailability";
 import { useCopyId } from "@/hooks/useCopyId";
 import { MacPermissions } from "@/components/home/MacPermissions";
+import { WaylandConsent } from "@/components/home/WaylandConsent";
 import { formatRemoteId } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/services/ipc";
@@ -56,6 +57,7 @@ export function YourDevice({ overview }: { overview: DeviceOverview }) {
         {t(!overview.canHost ? "home.idHelpViewerOnly" : overview.remoteIdSource === "server" ? "home.idHelp" : "home.idHelpLocal")}
       </p>
       {overview.canHost && <MacPermissions />}
+      {overview.canHost && <WaylandConsent />}
       {overview.lan.duplicateIdAt.length > 0 && <DuplicateIdWarning at={overview.lan.duplicateIdAt} />}
     </section>
   );

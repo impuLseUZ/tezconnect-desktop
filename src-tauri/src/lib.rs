@@ -97,6 +97,8 @@ pub fn run() {
             commands::app::read_log,
             commands::app::log_ui_event,
             commands::app::get_host_permissions,
+            commands::app::get_screen_consent,
+            commands::app::ask_screen_consent,
             commands::app::get_service_state,
             commands::app::set_service,
             commands::app::request_host_permission,

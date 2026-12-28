@@ -87,7 +87,14 @@
       "note": "macOS asks once. If no window appears, System Settings opens: switch Tez Connect on there. After allowing Screen Recording, macOS may ask to restart Tez Connect."
     },
     "statusViewerOnly": "You can connect to other computers",
-    "idHelpViewerOnly": "From this computer you can connect to others. Connecting to this one is not possible yet: screen sharing works on Windows and macOS."
+    "idHelpViewerOnly": "From this computer you can connect to others. Connecting to this one is not possible: there is no desktop to share.",
+    "waylandConsent": {
+      "title": "Allow screen sharing in advance",
+      "help": "Your desktop asks before it shares the screen. Answer now, and nobody has to be here when someone connects.",
+      "allow": "Allow",
+      "done": "The desktop will not ask again.",
+      "everyTime": "This desktop does not remember the answer and will ask at every connection."
+    }
   },
   "device": {
     "copyFailed": "Couldn’t copy the ID",
@@ -154,12 +161,12 @@
     "general": {
       "title": "General",
       "computerName": "Computer name",
-      "computerNameHelp": "Shown to people who connect to you. Leave empty to use the Windows name ({{name}}).",
+      "computerNameHelp": "Shown to people who connect to you. Leave empty to use the system name ({{name}}).",
       "save": "Save",
-      "launchAtStartup": "Launch with Windows",
+      "launchAtStartup": "Launch at sign-in",
       "launchAtStartupHelp": "Start Tez Connect when you sign in, so this computer can receive connection requests.",
       "startMinimized": "Start in the tray",
-      "startMinimizedHelp": "When launched with Windows, stay in the notification area instead of opening the window.",
+      "startMinimizedHelp": "When launched at sign-in, stay in the notification area instead of opening the window.",
       "closeToTray": "Keep running when the window is closed",
       "closeToTrayHelp": "Closing the window hides Tez Connect to the notification area. Use Quit in the tray menu to exit.",
       "sendSystemKeys": "Win and Alt+Tab go to the remote computer",
@@ -286,7 +293,7 @@
     "io": "A file could not be read or written.",
     "data_format": "Stored data is damaged.",
     "validation": "The value is not valid.",
-    "platform": "Windows reported an error.",
+    "platform": "The operating system reported an error.",
     "internal": "Something went wrong inside Tez Connect.",
     "unknown": "Something went wrong.",
     "keys": {
@@ -508,7 +515,7 @@
       },
       "unreachable": {
         "title": "Device not reachable",
-        "hint": "The computer did not accept the connection. Check that Tez Connect is running there and that Windows Firewall allows it."
+        "hint": "The computer did not accept the connection. Check that Tez Connect is running there and that the firewall allows it."
       },
       "connectionLost": {
         "title": "Connection lost",
@@ -519,7 +526,7 @@
       },
       "noDirectPath": {
         "title": "No direct connection",
-        "hint": "The computers found each other, but video couldn’t get through. A firewall or the network may be blocking it — check that Windows Firewall allows Tez Connect on both computers."
+        "hint": "The computers found each other, but video couldn’t get through. A firewall or the network may be blocking it — check that the firewall allows Tez Connect on both computers."
       },
       "viewerNoResponse": {
         "title": "The viewer didn’t respond",

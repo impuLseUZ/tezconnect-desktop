@@ -34,8 +34,8 @@
 - A view of all monitors at once
 - [x] macOS, connecting only: portable hashes, apple-crypto, Keychain, file-lock single instance, host features hidden, Cmd as Ctrl ([MACOS.md](MACOS.md)); needs a build and a check on a Mac
 - [x] macOS as a host: ScreenCaptureKit capture, VideoToolbox H.264, CGEvent input, Screen Recording and Accessibility permissions
-- Linux (PipeWire capture, VA-API) port.
-  Risk: WebKitGTK WebRTC support for the viewer on Linux.
+- [x] Linux, X11 and Wayland, both connecting and being connected to ([LINUX.md](LINUX.md))
+- Linux: encoding on the graphics card (VA-API), the clipboard portal for KDE, auto-update of the AppImage
 - [ ] Microsoft Store: MSIX package (`src-tauri/msix`), StartupTask autostart, Store updates ([STORE.md](STORE.md)); waiting for the Partner Center identity
 - [x] Auto-update of the copy installed on Windows, with the project's own signature ([VERSIONS.md](VERSIONS.md))
 - Installers signed with a certificate (Windows, Apple); auto-update on macOS needs it

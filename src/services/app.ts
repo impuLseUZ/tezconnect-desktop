@@ -16,5 +16,8 @@ export const appService = {
   setService: (on: boolean) => call<ServiceState>("set_service", { on }),
   /** macOS permissions hosting needs; null where there are none (Windows). */
   hostPermissions: () => call<HostPermissions | null>("get_host_permissions"),
+  /** Whether a Wayland desktop shares its screen without asking; null on other systems. */
+  screenConsent: () => call<boolean | null>("get_screen_consent"),
+  askScreenConsent: () => call<"remembered" | "once" | "declined">("ask_screen_consent"),
   requestHostPermission: (permission: HostPermission) => call<void>("request_host_permission", { permission }),
 };

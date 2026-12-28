@@ -87,7 +87,14 @@
       "note": "macOS bir marta soʻraydi. Oyna chiqmasa, «Tizim sozlamalari» ochiladi — u yerda Tez Connectni yoqing. «Ekranni yozib olish»ga ruxsat berilgach, macOS Tez Connectni qayta ishga tushirishni soʻrashi mumkin."
     },
     "statusViewerOnly": "Boshqa kompyuterlarga ulanish mumkin",
-    "idHelpViewerOnly": "Bu kompyuterdan boshqalarga ulanish mumkin. Uning oʻziga hozircha ulanib boʻlmaydi: ekranni uzatish Windows va macOSda ishlaydi."
+    "idHelpViewerOnly": "Bu kompyuterdan boshqalarga ulanish mumkin. Uning oʻziga ulanib boʻlmaydi: koʻrsatiladigan ish stoli yoʻq.",
+    "waylandConsent": {
+      "title": "Ekranni koʻrsatishga oldindan ruxsat bering",
+      "help": "Ish stoli ekranni koʻrsatishdan oldin soʻraydi. Hozir javob bering, shunda ulanish paytida kompyuter yonida hech kim boʻlishi shart emas.",
+      "allow": "Ruxsat berish",
+      "done": "Ish stoli endi qayta soʻramaydi.",
+      "everyTime": "Bu ish stoli javobni eslab qolmaydi va har safar ulanishda soʻraydi."
+    }
   },
   "device": {
     "copyFailed": "IDni nusxalab boʻlmadi",
@@ -154,12 +161,12 @@
     "general": {
       "title": "Umumiy",
       "computerName": "Kompyuter nomi",
-      "computerNameHelp": "Sizga ulanadiganlarga koʻrsatiladi. Windows nomidan ({{name}}) foydalanish uchun boʻsh qoldiring.",
+      "computerNameHelp": "Sizga ulanadiganlarga koʻrsatiladi. Tizimdagi nomdan ({{name}}) foydalanish uchun boʻsh qoldiring.",
       "save": "Saqlash",
-      "launchAtStartup": "Windows bilan birga ishga tushirish",
+      "launchAtStartup": "Tizimga kirganda ishga tushirish",
       "launchAtStartupHelp": "Tizimga kirganingizda Tez Connect ishga tushadi va bu kompyuter ulanish soʻrovlarini qabul qila oladi.",
       "startMinimized": "Trayda ishga tushirish",
-      "startMinimizedHelp": "Windows bilan ishga tushganda oyna ochilmaydi, Tez Connect bildirishnomalar sohasida qoladi.",
+      "startMinimizedHelp": "Tizim bilan birga ishga tushganda oyna ochilmaydi, Tez Connect bildirishnomalar sohasida qoladi.",
       "closeToTray": "Oyna yopilganda ishlashda davom etish",
       "closeToTrayHelp": "Oynani yopish Tez Connectni bildirishnomalar sohasiga yashiradi. Dasturdan chiqish uchun traydagi menyudan foydalaning.",
       "sendSystemKeys": "Win va Alt+Tab — masofadagi kompyuterga",
@@ -286,7 +293,7 @@
     "io": "Faylni oʻqib yoki yozib boʻlmadi.",
     "data_format": "Saqlangan maʼlumotlar shikastlangan.",
     "validation": "Qiymat notoʻgʻri.",
-    "platform": "Windows xatolik haqida xabar berdi.",
+    "platform": "Operatsion tizim xatolik haqida xabar berdi.",
     "internal": "Tez Connect ichida nimadir notoʻgʻri ketdi.",
     "unknown": "Nimadir notoʻgʻri ketdi.",
     "keys": {
@@ -508,7 +515,7 @@
       },
       "unreachable": {
         "title": "Qurilmaga ulanib boʻlmadi",
-        "hint": "Kompyuter ulanishni qabul qilmadi. U yerda Tez Connect ishlayotganini va Windows Firewall unga ruxsat berganini tekshiring."
+        "hint": "Kompyuter ulanishni qabul qilmadi. U yerda Tez Connect ishlayotganini va brandmauer unga ruxsat berganini tekshiring."
       },
       "connectionLost": {
         "title": "Ulanish uzildi",
@@ -516,7 +523,7 @@
       },
       "noDirectPath": {
         "title": "Toʻgʻridan-toʻgʻri ulanish oʻrnatilmadi",
-        "hint": "Kompyuterlar bir-birini topdi, lekin video oʻta olmadi. Uni tarmoq yoki brandmauer toʻsayotgan boʻlishi mumkin — ikkala kompyuterda Windows Firewall Tez Connectka ruxsat berganini tekshiring."
+        "hint": "Kompyuterlar bir-birini topdi, lekin video oʻta olmadi. Uni tarmoq yoki brandmauer toʻsayotgan boʻlishi mumkin — ikkala kompyuterda u Tez Connectka ruxsat berganini tekshiring."
       },
       "viewerNoResponse": {
         "title": "Koʻruvchi javob bermadi",
