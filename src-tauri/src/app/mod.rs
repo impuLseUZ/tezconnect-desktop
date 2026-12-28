@@ -10,10 +10,19 @@ pub mod texts;
 pub mod tray;
 pub mod window;
 
-/// Whether this platform can share its screen (host a session): Windows and macOS.
-/// Elsewhere Tez Connect can only connect to other computers, incoming connections
-/// are off on the server and refused on the LAN.
-pub const CAN_HOST: bool = cfg!(any(windows, target_os = "macos"));
+/// Whether this computer can share its screen (host a session): Windows, macOS and Linux
+/// with an X11 desktop. Elsewhere Tez Connect can only connect to other computers,
+/// incoming connections are off on the server and refused on the LAN.
+pub fn can_host() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        crate::linux::can_host()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        cfg!(any(windows, target_os = "macos"))
+    }
+}
 
 /// Command-line flag passed by the Windows autostart entry.
 pub const AUTOSTART_ARG: &str = "--autostart";

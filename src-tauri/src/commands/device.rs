@@ -41,7 +41,7 @@ pub fn get_device_overview(
         system: state.system.clone(),
         network: sync::read(&state.network)?.clone(),
         lan: sessions.lan(),
-        can_host: crate::app::CAN_HOST,
+        can_host: crate::app::can_host(),
     })
 }
 

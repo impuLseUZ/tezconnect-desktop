@@ -2,7 +2,7 @@
 //!
 //! Platform-neutral types live here; the Windows implementation (Windows Graphics
 //! Capture on a shared D3D11 device) lives in `windows`, the macOS one
-//! (ScreenCaptureKit) in `macos`. Both enumerate monitors, start a capture that
+//! (ScreenCaptureKit) in `macos`, the Linux one for X11 in `x11`. All enumerate monitors, start a capture that
 //! publishes the latest frame into a `FrameSlot`, and stop and release on drop.
 
 use serde::Serialize;
@@ -13,6 +13,22 @@ pub mod windows;
 #[cfg(target_os = "macos")]
 pub mod macos;
 
+#[cfg(any(target_os = "linux", test))]
+pub mod i420;
+
+#[cfg(target_os = "linux")]
+pub mod x11;
+
+/// Why a capture ended by itself.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CaptureEnd {
+    MonitorDisconnected,
+    /// The monitor was moved or has another size now.
+    Changed,
+    Failed(String),
+}
+
 /// A physical display as seen by the capture backend. Coordinates are in physical
 /// pixels on the virtual desktop on Windows and in points on macOS: the space each
 /// platform's input injection uses.
@@ -20,7 +36,7 @@ pub mod macos;
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
     /// Stable identifier for this session: the GDI device name on Windows
-    /// (`\\.\DISPLAY1`), the Core Graphics display id on macOS.
+    /// (`\\.\DISPLAY1`), the Core Graphics display id on macOS, RandR's name on X11.
     pub id: String,
     /// Human-friendly label such as "Display 1".
     pub name: String,

@@ -6,7 +6,8 @@
 //! to show its window, then exits.
 //!
 //! On Windows: one named event; the first copy creates it and waits on it, a later
-//! launch finds it already exists, signals it and quits. Elsewhere: a locked file.
+//! launch finds it already exists, signals it and quits. On Linux: a socket used the same
+//! way. On a Mac: a locked file.
 //! Profiles (`NEXDESK_PROFILE`) have their own, so two profiles still run side by side
 //! for testing.
 
@@ -75,15 +76,70 @@ mod imp {
     }
 }
 
-/// Elsewhere (macOS, Linux): an exclusive lock on a file in the user's temporary folder,
-/// held for the life of the process. The running copy cannot be asked to come forward
-/// (on macOS the system does that when the app is opened again from Finder or the Dock).
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub use socket::{Instance, claim};
+
+/// Linux: a socket in the abstract namespace. The name is free again as soon as the
+/// process is gone, however it ended.
+#[cfg(target_os = "linux")]
+mod socket {
+    use std::io::ErrorKind;
+    use std::os::linux::fs::MetadataExt;
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
+
+    use super::Claim;
+
+    /// Listens for further launches.
+    pub struct Instance(UnixListener);
+
+    /// Claims this profile for this process, or signals the copy that already has it.
+    pub fn claim(profile: Option<&str>) -> std::io::Result<Claim> {
+        // Other people on this computer have copies of their own.
+        let user = std::fs::metadata("/proc/self")?.st_uid();
+        let name = format!("uz.tezconnect.nexdesk.{user}.{}", profile.unwrap_or("default"));
+        let address = SocketAddr::from_abstract_name(name)?;
+        match UnixListener::bind_addr(&address) {
+            Ok(listener) => Ok(Claim::First(Instance(listener))),
+            Err(e) if e.kind() == ErrorKind::AddrInUse => {
+                // Connecting is the whole message.
+                UnixStream::connect_addr(&address)?;
+                Ok(Claim::AlreadyRunning)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    impl Instance {
+        /// Calls `on_launch` whenever Tez Connect is started again while this copy runs.
+        pub fn watch(self, on_launch: impl Fn() + Send + 'static) {
+            let spawned = std::thread::Builder::new().name("single-instance".into()).spawn(move || {
+                for launch in self.0.incoming() {
+                    match launch {
+                        Ok(_) => on_launch(),
+                        Err(e) => {
+                            tracing::debug!("a further launch got lost: {e}");
+                            std::thread::sleep(std::time::Duration::from_secs(1));
+                        }
+                    }
+                }
+            });
+            if let Err(e) = spawned {
+                tracing::warn!("cannot watch for further launches: {e}");
+            }
+        }
+    }
+}
+
+/// macOS: an exclusive lock on a file in the user's temporary folder, held for the life
+/// of the process. The running copy needs no signal: the system brings it forward when
+/// the app is opened again from Finder or the Dock.
+#[cfg(not(any(windows, target_os = "linux")))]
 pub struct Instance {
     _lock: std::fs::File,
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 impl Instance {
     pub fn watch(self, _on_launch: impl Fn() + Send + 'static) {
         // Kept until the process exits; the lock goes with it.
@@ -91,7 +147,7 @@ impl Instance {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn claim(profile: Option<&str>) -> std::io::Result<Claim> {
     use std::fs::{File, TryLockError};
 
@@ -106,7 +162,7 @@ pub fn claim(profile: Option<&str>) -> std::io::Result<Claim> {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
@@ -129,6 +185,7 @@ mod tests {
         assert!(matches!(claim(Some(&format!("{profile}-b"))).unwrap(), Claim::First(_)));
     }
 
+    #[cfg(windows)]
     #[test]
     fn names_are_per_profile() {
         assert_eq!(event_name(None), "Local\\uz.tezconnect.nexdesk.instance.default");

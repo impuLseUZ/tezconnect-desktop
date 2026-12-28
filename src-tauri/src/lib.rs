@@ -29,6 +29,8 @@ pub mod encoder;
 pub mod error;
 pub mod files;
 pub mod input;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod media;
 pub mod network;
 pub mod security;

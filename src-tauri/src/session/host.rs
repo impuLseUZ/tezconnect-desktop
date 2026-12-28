@@ -150,7 +150,7 @@ pub async fn handle_server_incoming(app: AppHandle, request: IncomingRequest) {
 
 /// Asks the person here, then shares the screen if they accept.
 async fn host(app: AppHandle, channel: SignalingChannel, peer: PeerInfo, approval: Duration) {
-    if !crate::app::CAN_HOST {
+    if !crate::app::can_host() {
         tracing::info!("rejecting request: this platform cannot share its screen yet");
         reject(channel, RejectReason::Disabled).await;
         return;

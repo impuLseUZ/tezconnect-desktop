@@ -1,5 +1,5 @@
 # Builds Tez Connect for Linux (x86-64): runs the tests, builds the .deb, .rpm and
-# AppImage, then installs the .deb and starts the program on a virtual screen.
+# AppImage, then installs the .deb and runs a session between two copies of it.
 # Built on the oldest supported Ubuntu, because a program needs at least the glibc it was
 # built with. See docs/LINUX.md.
 name: Build Linux
@@ -47,7 +47,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Install system libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $BUILD_PACKAGES
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $BUILD_PACKAGES xvfb
 
       - name: Install frontend dependencies
         run: npm ci
@@ -65,7 +65,7 @@ jobs:
       - name: Rust unit tests
         if: success() || failure()
         working-directory: src-tauri
-        run: cargo test --lib
+        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo test --lib
 
   linux:
     runs-on: ubuntu-22.04
@@ -101,33 +101,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Install the .deb and start the program
+      - name: Install the .deb
         run: |
           sudo apt-get install -y --no-install-recommends ./src-tauri/target/release/bundle/deb/*.deb \
-            xvfb dbus dbus-x11 imagemagick x11-utils
+            xvfb dbus dbus-x11 imagemagick openbox xdotool xterm xclip
           # Test machines must not register with the real server.
           echo "127.0.0.1 go.tezconnect.uz" | sudo tee -a /etc/hosts
-          mkdir -p smoke
-          cat > smoke.sh <<'SH'
-          tezconnect > smoke/output.txt 2>&1 &
-          app=$!
-          sleep 20
-          import -window root smoke/screen.png
-          xwininfo -root -tree > smoke/windows.txt
-          kill -0 "$app" || { echo "::error::The program ended by itself"; cat smoke/output.txt; exit 1; }
-          kill "$app"
-          grep -q '"Tez Connect"' smoke/windows.txt || { echo "::error::No window"; cat smoke/windows.txt; exit 1; }
-          SH
-          dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash smoke.sh
-          cat smoke/output.txt
 
-      - name: Upload the screenshot and the logs
+      - name: A session between two copies of the program
+        run: dbus-run-session -- bash .github/scripts/linux-session.sh "$PWD/session"
+
+      - name: Upload the pictures and the logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: linux-smoke-${{ github.sha }}
-          path: |
-            smoke
-            ~/.local/share/uz.tezconnect.nexdesk/**/*.log*
+          name: linux-session-${{ github.sha }}
+          path: session
           if-no-files-found: warn
           retention-days: 7
