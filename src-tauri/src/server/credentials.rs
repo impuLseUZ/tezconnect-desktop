@@ -194,35 +194,61 @@ pub(crate) mod vault {
     }
 }
 
-/// Other platforms have no protected store yet: the device cannot keep a login.
+/// Linux: a file only this user can read, like an SSH key. It is not encrypted: a
+/// keyring is not there on every desktop, and a login that depends on one would fail
+/// without it (docs/SECURITY.md).
 #[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) mod vault {
+    use std::fs;
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
     use std::path::Path;
 
     use crate::error::{AppError, AppResult};
+    use crate::utils::time::now_ms;
 
-    fn unsupported() -> AppError {
-        AppError::Platform("no protected storage for the server login on this platform yet".into())
+    pub fn load(path: &Path) -> AppResult<Option<Vec<u8>>> {
+        match fs::read(path) {
+            Ok(plain) => Ok(Some(plain)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     }
 
-    pub fn load(_path: &Path) -> AppResult<Option<Vec<u8>>> {
-        Ok(None)
-    }
-
-    pub fn store(_path: &Path, _plain: &[u8]) -> AppResult<()> {
-        Err(unsupported())
-    }
-
-    pub fn remove(_path: &Path) -> AppResult<()> {
+    pub fn store(path: &Path, plain: &[u8]) -> AppResult<()> {
+        let dir = path
+            .parent()
+            .ok_or_else(|| AppError::Internal(format!("path has no parent: {}", path.display())))?;
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+        // Replaced atomically. The mode counts only for a new file, so no old one is reused.
+        let tmp = path.with_extension("dat.tmp");
+        remove(&tmp)?;
+        {
+            let mut out = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp)?;
+            out.write_all(plain)?;
+            out.sync_all()?;
+        }
+        fs::rename(&tmp, path)?;
         Ok(())
     }
 
-    pub fn set_aside(_path: &Path) -> AppResult<()> {
+    pub fn remove(path: &Path) -> AppResult<()> {
+        match fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn set_aside(path: &Path) -> AppResult<()> {
+        let backup = path.with_extension(format!("corrupt-{}.dat", now_ms()));
+        tracing::warn!("unreadable credentials moved to {}", backup.display());
+        fs::rename(path, &backup)?;
         Ok(())
     }
 }
 
-#[cfg(all(test, windows))]
+// Not on a Mac: there the store is the real login Keychain.
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use std::fs;
 
@@ -247,8 +273,14 @@ mod tests {
         assert_eq!(store.load("https://a").unwrap(), Some(creds("rt_three")));
         assert_eq!(store.load("https://b").unwrap(), Some(creds("rt_two")));
 
-        let raw = fs::read(dir.path().join("server-credentials.dat")).unwrap();
-        assert!(!raw.windows(6).any(|w| w == b"rt_two"));
+        let path = dir.path().join("server-credentials.dat");
+        #[cfg(windows)]
+        assert!(!fs::read(&path).unwrap().windows(6).any(|w| w == b"rt_two"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
 
         store.remove("https://a").unwrap();
         assert_eq!(store.load("https://a").unwrap(), None);
@@ -258,7 +290,7 @@ mod tests {
     fn unreadable_file_is_moved_aside() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("server-credentials.dat");
-        fs::write(&path, b"not dpapi").unwrap();
+        fs::write(&path, b"not a login").unwrap();
         let store = CredentialStore::new(path.clone());
         assert_eq!(store.load("https://a").unwrap(), None);
         assert!(!path.exists());

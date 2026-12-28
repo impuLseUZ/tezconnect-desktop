@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(wrong.left("someone new", now + TOTAL_WINDOW), PER_PEER);
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn the_password_survives_a_restart_and_can_be_turned_off() {
         let dir = tempfile::tempdir().unwrap();
@@ -153,7 +153,9 @@ mod tests {
         assert!(access.set("short").is_err());
         access.set("long enough").unwrap();
         let kept = std::fs::read(&path).unwrap();
-        assert!(!kept.windows(4).any(|w| w == b"salt" || w == b"long"));
+        assert!(!kept.windows(11).any(|w| w == b"long enough"));
+        #[cfg(windows)]
+        assert!(!kept.windows(4).any(|w| w == b"salt"));
 
         let again = PasswordAccess::load(path.clone());
         assert_eq!(again.for_peer("a"), access.for_peer("a"));
@@ -170,7 +172,7 @@ mod tests {
         assert!(!PasswordAccess::load(path).is_on());
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn a_damaged_file_turns_it_off() {
         let dir = tempfile::tempdir().unwrap();

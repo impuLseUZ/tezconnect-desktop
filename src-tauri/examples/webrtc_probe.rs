@@ -417,6 +417,7 @@ async fn run_session(mut requests: mpsc::Receiver<Request>, duration: Duration) 
                 | PeerEvent::FilesData(_)
                 | PeerEvent::FilesWritable
                 | PeerEvent::FilesClosed => {}
+                PeerEvent::Video(_) => {}
                 PeerEvent::Closed => {
                     println!("viewer closed the connection");
                     peer.close();

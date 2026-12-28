@@ -28,7 +28,8 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useNow } from "@/hooks/useNow";
 import { usePeerVersionNotice } from "@/hooks/usePeerVersionNotice";
 import { formatBitrate, formatClock, formatDuration, formatRemoteId } from "@/lib/format";
-import { isMacViewer, keyMode, RemoteInput, shortcutMessages } from "@/lib/remoteInput";
+import { NativePicture } from "@/lib/nativePeer";
+import { canSendSystemKeys, isMacViewer, keyMode, RemoteInput, shortcutMessages, type PictureElement } from "@/lib/remoteInput";
 import { viewerConnection } from "@/lib/viewerConnection";
 import type { ViewerStats } from "@/lib/viewerPeer";
 import { cn } from "@/lib/utils";
@@ -265,6 +266,9 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   peerMacRef.current = peerMac;
   usePeerVersionNotice(snapshot.id, snapshot.connectedAtMs, peerVersion);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Pictures decoded by the program itself (no WebRTC in this WebView), drawn on a canvas. */
+  const native = stream instanceof NativePicture ? stream : null;
   const stageRef = useRef<HTMLDivElement>(null);
   const mountedAt = useRef(Date.now());
   const previousControl = useRef(controlAllowed);
@@ -283,6 +287,10 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   const level = quality(stats);
 
   useEffect(() => {
+    if (stream instanceof NativePicture) {
+      setHasPicture(false);
+      return canvasRef.current ? stream.attach(canvasRef.current, () => setHasPicture(true)) : undefined;
+    }
     const video = videoRef.current;
     if (video && video.srcObject !== stream) {
       video.srcObject = stream;
@@ -294,12 +302,12 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
   scaleRef.current = scale;
 
   // Windows only: elsewhere the setting has no effect and the system keeps its keys.
-  const systemKeys = useSettingsStore((s) => s.settings?.sendSystemKeys ?? true) && !isMacViewer();
+  const systemKeys = useSettingsStore((s) => s.settings?.sendSystemKeys ?? true) && canSendSystemKeys();
 
   // Remote control: while the host allows it, mouse and keyboard over the picture go to it.
   useEffect(() => {
     const stage = stageRef.current;
-    const video = videoRef.current;
+    const video: PictureElement | null = native ?? videoRef.current;
     if (!controlAllowed || !stage || !video) return;
     const mac = isMacViewer();
     const input = new RemoteInput(
@@ -335,7 +343,7 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
       input.dispose();
       stop?.();
     };
-  }, [controlAllowed, systemKeys]);
+  }, [controlAllowed, systemKeys, native]);
 
   useEffect(() => {
     if (previousControl.current === controlAllowed) return;
@@ -443,8 +451,13 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
     }
   };
 
-  const videoW = stats?.width || videoRef.current?.videoWidth || 0;
-  const videoH = stats?.height || videoRef.current?.videoHeight || 0;
+  const videoW = stats?.width || (native ?? videoRef.current)?.videoWidth || 0;
+  const videoH = stats?.height || (native ?? videoRef.current)?.videoHeight || 0;
+  const pictureClass = scale === "fit" ? "absolute inset-0 h-full w-full object-contain" : "block max-w-none";
+  const pictureStyle =
+    scale === "actual" && videoW
+      ? { width: videoW / window.devicePixelRatio, height: videoH / window.devicePixelRatio }
+      : undefined;
   const qualityText =
     level === "unknown"
       ? t("session.quality.unknown")
@@ -601,20 +614,20 @@ function LiveView({ snapshot }: { snapshot: SessionSnapshot }) {
         }}
         onDrop={onDrop}
       >
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          playsInline
-          disablePictureInPicture
-          onLoadedData={() => setHasPicture(true)}
-          className={cn(scale === "fit" ? "absolute inset-0 h-full w-full object-contain" : "block max-w-none")}
-          style={
-            scale === "actual" && videoW
-              ? { width: videoW / window.devicePixelRatio, height: videoH / window.devicePixelRatio }
-              : undefined
-          }
-        />
+        {native ? (
+          <canvas ref={canvasRef} className={pictureClass} style={pictureStyle} />
+        ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            disablePictureInPicture
+            onLoadedData={() => setHasPicture(true)}
+            className={pictureClass}
+            style={pictureStyle}
+          />
+        )}
         {password && (
           <div className="absolute inset-0 z-10 grid place-items-center bg-stage">
             <PasswordPrompt

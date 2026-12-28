@@ -606,6 +606,8 @@ impl Streaming {
                     }
                 }
                 PeerEvent::Closed => return Some(SessionEnd::RemoteEnded),
+                // Video goes the other way.
+                PeerEvent::Video(_) => {}
             }
         }
         None

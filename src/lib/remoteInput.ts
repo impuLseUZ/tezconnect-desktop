@@ -79,6 +79,11 @@ export function wheelUnits(delta: number, deltaMode: number): number {
   return -Math.round(notches * WHEEL_NOTCH);
 }
 
+/** Whether the system's own keys can be sent too: only Windows lets us take them (`input/grab.rs`). */
+export function canSendSystemKeys(): boolean {
+  return typeof navigator !== "undefined" && /Win/i.test(navigator.platform || navigator.userAgent);
+}
+
 /** Whether this viewer runs on a Mac (its Cmd key is `MetaLeft`/`MetaRight`). */
 export function isMacViewer(): boolean {
   return typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
@@ -151,10 +156,13 @@ export function shortcutMessages({ codes }: Shortcut): InputMessage[] {
   ];
 }
 
+/** What the position of the pointer over the picture is worked out from. */
+export type PictureElement = Pick<HTMLVideoElement, "getBoundingClientRect" | "videoWidth" | "videoHeight">;
+
 interface Target {
   /** The focusable area around the picture; receives keyboard and pointer events. */
   stage: HTMLElement;
-  video: HTMLVideoElement;
+  video: PictureElement;
   /** Whether the picture is letterboxed ("fit") rather than shown at 100 %. */
   contain: () => boolean;
   /** How modifier keys travel (Cmd and Ctrl between a Mac and a PC). */

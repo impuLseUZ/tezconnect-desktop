@@ -1,3 +1,4 @@
+import type { NativePicture } from "@/lib/nativePeer";
 import { FileTransfers, type Outgoing } from "@/lib/fileTransfer";
 import { FILES_FEATURE, MAX_CLIPBOARD_MESSAGE_BYTES, ViewerPeer, type PasswordQuestion, type ViewerStats } from "@/lib/viewerPeer";
 import { MinuteSummary } from "@/lib/minuteSummary";
@@ -24,7 +25,8 @@ const SERVER_RESTART_WAIT_MS = 16_000;
 
 export interface ViewerConnectionState {
   sessionId: string | null;
-  stream: MediaStream | null;
+  /** A {@link NativePicture} where the WebView has no WebRTC (Linux). */
+  stream: MediaStream | NativePicture | null;
   stats: ViewerStats | null;
   rtcState: RTCPeerConnectionState | null;
   /** Whether the host allows mouse and keyboard control (false until it says so). */

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { isMacViewer } from "@/lib/remoteInput";
+import { canSendSystemKeys, isMacViewer } from "@/lib/remoteInput";
 import { PasswordAccess } from "@/components/common/PasswordAccess";
 import { ServiceAccess } from "@/components/common/ServiceAccess";
 import { UpdateSettingsStatus } from "@/components/common/UpdateNotice";
@@ -304,7 +304,7 @@ export function SettingsPage() {
               />
             }
           />
-          {!isMacViewer() && (
+          {canSendSystemKeys() && (
             <Row
               label={t("settings.general.sendSystemKeys")}
               help={t("settings.general.sendSystemKeysHelp")}

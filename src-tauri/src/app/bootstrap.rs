@@ -86,6 +86,7 @@ pub fn setup(app: &mut App) -> AppResult<()> {
     app.manage(crate::clipboard::ViewerClipboard::default());
     app.manage(crate::input::grab::KeyGrab::default());
     app.manage(crate::files::ViewerFiles::default());
+    app.manage(crate::viewer::NativeViewer::default());
 
     tray::create(&handle)?;
     network::status::spawn_monitor(handle.clone());
