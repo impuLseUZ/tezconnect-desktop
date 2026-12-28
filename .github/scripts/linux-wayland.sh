@@ -47,6 +47,9 @@ wait_for 60 "GNOME did not start" test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 Xvfb $VIEWER -screen 0 1280x800x24 & pids+=($!)
 sleep 6
 DISPLAY=$VIEWER openbox & pids+=($!)
+# GNOME starts in its overview, where programs get no input.
+gnome key Escape
+sleep 1
 shot desktop
 
 # A desktop session tells its programs where XWayland is; here it is read from the log.
