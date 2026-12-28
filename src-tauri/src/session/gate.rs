@@ -150,7 +150,7 @@ mod tests {
         prove(password, &unhex(salt).unwrap(), &unhex(nonce).unwrap(), &CHANNEL).unwrap()
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn the_password_opens_the_gate_and_five_wrong_ones_close_it() {
         let dir = tempfile::tempdir().unwrap();

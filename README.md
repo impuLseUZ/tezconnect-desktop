@@ -13,6 +13,7 @@ network. Built with **Rust**, **Tauri 2** and **React**. The website is [tezconn
   be turned off in Settings → Security.
 - Interface in Uzbek (Latin, default), Russian and English.
 - macOS 12.3 or later: connects to other computers and can be connected to (screen sharing on the Mac is new and being tested); see [docs/MACOS.md](docs/MACOS.md).
+- Linux (x86-64, X11 and Wayland): connects to other computers and can be connected to (new and being tested); see [docs/LINUX.md](docs/LINUX.md).
 
 Internal code name: `nexdesk` (Cargo package, app identifier `uz.tezconnect.nexdesk`, mDNS service `_nexdesk._tcp`),
 kept so existing data folders, autostart entries and LAN compatibility survive the rename.
@@ -53,7 +54,7 @@ npm test
 cd src-tauri; cargo clippy --all-targets -- -D warnings; cargo test
 ```
 
-GitHub Actions build Windows and macOS on every push (`.github/workflows`).
+GitHub Actions build Windows, macOS and Linux on every push (`.github/workflows`).
 
 ## Where data lives (Windows)
 
@@ -69,7 +70,7 @@ GitHub Actions build Windows and macOS on every push (`.github/workflows`).
 [Architecture](docs/ARCHITECTURE.md) · [Network](docs/NETWORK.md) · [Connections through the internet (ICE/TURN)](docs/ICE.md) ·
 [Remote control](docs/INPUT.md) · [Security](docs/SECURITY.md) · [Versions and updates](docs/VERSIONS.md) ·
 [Testing](docs/TESTING.md) · [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) ·
-[macOS](docs/MACOS.md) · [Microsoft Store](docs/STORE.md). Several documents are in Russian.
+[macOS](docs/MACOS.md) · [Linux](docs/LINUX.md) · [Microsoft Store](docs/STORE.md). Several documents are in Russian.
 
 ## License
 

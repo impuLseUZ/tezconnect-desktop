@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { formatBytes } from "@/lib/format";
+import { VideoRenderer } from "@/lib/videoRenderer";
 import type { DeviceOverview } from "@/types";
 
 /** Secondary facts about this computer, in one compact row. */
@@ -22,7 +23,8 @@ export function ThisComputer({ overview }: { overview: DeviceOverview }) {
         <h2 id="this-computer" className="text-[13px] font-semibold text-muted">
           {t("device.infoTitle")}
         </h2>
-        {overview.canHost && (
+        {/* WebKitGTK has no decoder for it. */}
+        {overview.canHost && VideoRenderer.isSupported() && (
           <Link
             to="/preview"
             className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-text hover:underline [&_svg]:size-3.5"

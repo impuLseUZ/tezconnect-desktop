@@ -195,6 +195,52 @@ pub fn get_host_permissions() -> Option<crate::app::permissions::HostPermissions
     crate::app::permissions::current()
 }
 
+/// Whether a Wayland desktop shares its screen without asking; `null` on other systems.
+#[tauri::command]
+pub fn get_screen_consent() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::linux::on_wayland().then(crate::linux::portal::is_remembered)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// How the person answered the desktop's "share your screen" window.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub enum ScreenConsent {
+    /// The desktop will not ask again.
+    Remembered,
+    /// Agreed, but this desktop asks every time.
+    Once,
+    Declined,
+}
+
+/// Shows the desktop's "share your screen" window ahead of the first connection.
+#[tauri::command]
+pub async fn ask_screen_consent() -> AppResult<ScreenConsent> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::on_wayland() {
+        use crate::linux::portal::{Desktop, Refusal, current, is_remembered};
+        // Being shared right now: it was agreed to.
+        if current().is_none() {
+            // GNOME gives no answer when its window is confirmed without a screen.
+            let too_long = tokio::time::sleep(std::time::Duration::from_secs(180));
+            match Desktop::open(too_long).await {
+                Ok(desktop) => desktop.close().await,
+                Err(Refusal::Declined) => return Ok(ScreenConsent::Declined),
+                Err(Refusal::Failed(e)) => return Err(e),
+            }
+        }
+        return Ok(if is_remembered() { ScreenConsent::Remembered } else { ScreenConsent::Once });
+    }
+    Err(AppError::Platform("this system does not ask for it".into()))
+}
+
 /// Asks macOS for a hosting permission, opening its page in System Settings when
 /// macOS no longer prompts on its own.
 #[tauri::command]

@@ -20,6 +20,11 @@ mod macos;
 #[cfg(target_os = "macos")]
 use macos as platform;
 
+#[cfg(target_os = "linux")]
+mod x11;
+#[cfg(target_os = "linux")]
+use x11 as platform;
+
 /// Longest text shared, in UTF-8 bytes.
 pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 
@@ -194,7 +199,7 @@ impl ViewerClipboard {
 }
 
 /// Other platforms have no clipboard access yet: nothing is read or written.
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 mod platform {
     use super::Content;
 

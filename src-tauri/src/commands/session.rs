@@ -13,7 +13,7 @@ use crate::state::AppState;
 use crate::utils::sync;
 
 /// Largest SDP accepted from the WebView.
-const MAX_SDP_LEN: usize = 32 * 1024;
+pub(super) const MAX_SDP_LEN: usize = 32 * 1024;
 
 /// The running session, or the last one that ended (to show how it ended).
 #[tauri::command]
@@ -79,7 +79,7 @@ pub fn send_session_answer(
 }
 
 /// Largest candidate line accepted from the WebView (the server allows 1 KiB).
-const MAX_CANDIDATE_LEN: usize = 1024;
+pub(super) const MAX_CANDIDATE_LEN: usize = 1024;
 
 /// Viewer: a candidate the WebView gathered.
 #[tauri::command]

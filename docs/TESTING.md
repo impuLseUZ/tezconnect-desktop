@@ -11,6 +11,7 @@
 | Session end stress | `cargo run --example capture_bench -- --restarts 70` | Starts and stops capture + encoding many times. Must finish with "… restarts without a crash"; before 0.3.1 NVIDIA's encoder crashed the program here |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` | |
 | TypeScript | `npm run typecheck` | |
+| Linux session | `.github/workflows/build-linux.yml` | Two installed copies connect to each other on an X11 screen and with a GNOME Wayland host: consent, picture, typing, clipboard both ways ([LINUX.md](LINUX.md)) |
 | Frontend unit tests | `npm test` | Remote ID input grouping, duration/size/clock/bitrate formatting (incl. Uzbek dates and localized durations), same keys in uz/ru/en and every key resolves in each, Uzbek apostrophes, Russian plurals, preview packet parsing, removal of mDNS-hidden ICE candidates, direct/relay detection from WebRTC stats, viewer trickle (immediate answer, candidates out, early and restart candidates buffered, relay-only policy, no trickle on the LAN), remote input (letterbox/pillarbox picture rectangle, fractions, buttons, wheel units, local F11, host control message), log line parsing, viewer per-minute summary, version comparison (numeric parts, pre-releases, build metadata) and notices, host hello parsing |
 
 ## Manual — stage 1 (single PC)

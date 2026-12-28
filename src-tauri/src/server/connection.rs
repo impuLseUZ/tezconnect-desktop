@@ -449,7 +449,7 @@ async fn connect_once(
 /// Stores the "allow incoming connections" setting on the server when it differs from
 /// what was stored last. A failure is logged and retried on the next connection.
 async fn sync_allow_incoming(app: &AppHandle, link: &Link<'_>, synced: &mut Option<bool>) {
-    let wanted = crate::app::CAN_HOST
+    let wanted = crate::app::can_host()
         && sync::read(&app.state::<AppState>().settings)
             .map(|s| s.allow_incoming)
             .unwrap_or(true);

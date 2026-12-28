@@ -17,7 +17,8 @@
 //! - `storage`  — JSON persistence: settings, history, paths
 //! - `update`   — "new version available" from the website's latest.json
 //! - `utils`    — logging, time, lock helpers
-//! - `webrtc`   — host WebRTC peer (str0m) and bitrate adaptation
+//! - `viewer`   — viewing where the WebView has no WebRTC (Linux): H.264 decoding, pictures
+//! - `webrtc`   — WebRTC peer (str0m) and bitrate adaptation
 
 pub mod app;
 pub mod capture;
@@ -28,6 +29,8 @@ pub mod encoder;
 pub mod error;
 pub mod files;
 pub mod input;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod media;
 pub mod network;
 pub mod security;
@@ -39,6 +42,7 @@ pub mod state;
 pub mod storage;
 pub mod update;
 pub mod utils;
+pub mod viewer;
 pub mod webrtc;
 
 pub fn run() {
@@ -93,6 +97,8 @@ pub fn run() {
             commands::app::read_log,
             commands::app::log_ui_event,
             commands::app::get_host_permissions,
+            commands::app::get_screen_consent,
+            commands::app::ask_screen_consent,
             commands::app::get_service_state,
             commands::app::set_service,
             commands::app::request_host_permission,
@@ -127,6 +133,15 @@ pub fn run() {
             commands::session::report_viewer_state,
             commands::session::set_key_capture,
             commands::session::end_session,
+            commands::viewer::native_viewer_open,
+            commands::viewer::native_viewer_answer,
+            commands::viewer::native_viewer_candidate,
+            commands::viewer::native_viewer_ice_servers,
+            commands::viewer::native_viewer_input,
+            commands::viewer::native_viewer_send_text,
+            commands::viewer::native_viewer_send_bytes,
+            commands::viewer::native_viewer_picture,
+            commands::viewer::native_viewer_close,
             commands::server::get_server_status,
             commands::server::reconnect_server,
             commands::server::request_new_remote_id,

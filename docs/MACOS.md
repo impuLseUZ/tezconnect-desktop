@@ -14,7 +14,7 @@
 | Одна копия программы | именованное событие Windows | блокировка файла в `$TMPDIR` |
 | Зритель | WebView2 (Chromium) | WKWebView (Safari) |
 
-Флаг в коде: `app::CAN_HOST` (`true` на Windows и macOS), в интерфейсе — `DeviceOverview.canHost`.
+Функция в коде: `app::can_host()`, в интерфейсе — `DeviceOverview.canHost`.
 
 ## Разрешения macOS
 

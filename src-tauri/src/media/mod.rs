@@ -12,6 +12,9 @@ mod windows;
 #[cfg(target_os = "macos")]
 mod macos;
 
+#[cfg(target_os = "linux")]
+mod linux;
+
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread::JoinHandle;
@@ -199,7 +202,7 @@ impl Drop for PipelineHandle {
 
 /// Starts capturing and encoding on a dedicated thread.
 pub fn start(config: PipelineConfig, sink: impl MediaSink) -> AppResult<PipelineHandle> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let control = Arc::new(PipelineControl::default());
         let thread_control = Arc::clone(&control);
@@ -207,6 +210,8 @@ pub fn start(config: PipelineConfig, sink: impl MediaSink) -> AppResult<Pipeline
         let body = move || windows::run(config, sink, thread_control);
         #[cfg(target_os = "macos")]
         let body = move || macos::run(config, sink, thread_control);
+        #[cfg(target_os = "linux")]
+        let body = move || linux::run(config, sink, thread_control);
         let thread = std::thread::Builder::new()
             .name("nexdesk-media".into())
             .spawn(body)
@@ -216,7 +221,7 @@ pub fn start(config: PipelineConfig, sink: impl MediaSink) -> AppResult<Pipeline
             thread: Some(thread),
         })
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (config, sink);
         Err(AppError::Platform(
@@ -235,13 +240,20 @@ pub fn monitors() -> AppResult<Vec<MonitorInfo>> {
     {
         crate::capture::macos::monitors()
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::monitors()
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         Err(AppError::Platform(
             "Screen capture is not available on this platform".into(),
         ))
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests;
 
 #[cfg(test)]
 mod tests {

@@ -2,6 +2,10 @@
 //! opens the `input` data channel for stage 4), plus everything it talks over: the UDP
 //! sockets of this computer's addresses and, through the server, TURN relays.
 //!
+//! Where the system's WebView has no WebRTC (Linux) the same type is also the viewer's
+//! side: [`HostPeer::viewer`] answers offers and reports the video it receives as
+//! [`PeerEvent::Video`] (see `crate::viewer`).
+//!
 //! str0m is sans-I/O: this type owns the sockets and feeds packets and timeouts into
 //! the engine. Every mutation is followed by a full drain of `poll_output` (str0m's
 //! single-mutation invariant) — see [`HostPeer::drain`].
@@ -23,9 +27,9 @@ use std::time::{Duration, Instant};
 
 use str0m::bwe::{Bitrate, BweKind};
 use str0m::channel::{ChannelData, ChannelId};
-use str0m::change::{SdpAnswer, SdpPendingOffer};
+use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
 use str0m::format::Codec;
-use str0m::media::{Direction, Frequency, KeyframeRequest, MediaKind, MediaTime, Mid, Pt};
+use str0m::media::{Direction, Frequency, KeyframeRequest, KeyframeRequestKind, MediaKind, MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, CandidateKind, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
@@ -130,6 +134,16 @@ pub enum PeerEvent {
     FilesClosed,
     /// The engine shut down (DTLS closed).
     Closed,
+    /// Viewer only: one H.264 access unit (Annex-B) from the host.
+    Video(VideoUnit),
+}
+
+/// Video as it arrives at the viewer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VideoUnit {
+    pub data: Vec<u8>,
+    /// False when packets before it were lost: the decoder needs a new keyframe.
+    pub contiguous: bool,
 }
 
 /// Transport statistics for the session overlay and logs.
@@ -139,6 +153,11 @@ pub struct NetStats {
     pub loss_percent: Option<f32>,
     pub estimate_bps: Option<u64>,
     pub bytes_sent: u64,
+    /// Viewer only, as are the two below: what arrived.
+    pub bytes_received: u64,
+    /// Loss of what arrived, in percent.
+    pub loss_in_percent: Option<f32>,
+    pub jitter_ms: Option<f32>,
     pub nacks: u64,
     pub plis: u64,
     pub packets_sent: u64,
@@ -240,7 +259,8 @@ pub struct HostPeer {
     sockets: Vec<Arc<UdpSocket>>,
     socket_addrs: Vec<SocketAddr>,
     readers: Vec<JoinHandle<()>>,
-    video: Mid,
+    /// The video track; the viewer learns it from the offer.
+    video: Option<Mid>,
     mid: String,
     pt: Option<Pt>,
     pending: Option<SdpPendingOffer>,
@@ -366,6 +386,35 @@ impl HostPeer {
         initial_bitrate: u32,
         options: PeerOptions,
     ) -> AppResult<(Self, String, PeerInputs)> {
+        let (mut peer, inputs) = Self::open(lan_ips, Some(initial_bitrate), options).await?;
+        let mut change = peer.rtc.sdp_api();
+        let video = change.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
+        change.add_channel(INPUT_CHANNEL.into());
+        change.add_channel(FILES_CHANNEL.into());
+        let (offer, pending) = change
+            .apply()
+            .ok_or_else(|| AppError::Internal("WebRTC offer has no changes".into()))?;
+        let offer = offer.to_sdp_string();
+        peer.video = Some(video);
+        peer.mid = first_mid(&offer);
+        peer.pending = Some(pending);
+        peer.drain()?;
+        Ok((peer, offer, inputs))
+    }
+
+    /// The viewer's end: opens the sockets and waits for the host's offer
+    /// ([`HostPeer::answer`]).
+    pub async fn viewer(lan_ips: &[IpAddr], options: PeerOptions) -> AppResult<(Self, PeerInputs)> {
+        Self::open(lan_ips, None, options).await
+    }
+
+    /// Sockets, engine and local candidates; `bitrate` turns on bandwidth estimation for
+    /// the side that sends video.
+    async fn open(
+        lan_ips: &[IpAddr],
+        bitrate: Option<u32>,
+        options: PeerOptions,
+    ) -> AppResult<(Self, PeerInputs)> {
         let sockets = bind_sockets(lan_ips).await?;
         let socket_addrs = sockets
             .iter()
@@ -375,7 +424,7 @@ impl HostPeer {
         let mut config = Rtc::builder()
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .clear_codecs()
-            .enable_bwe(Some(Bitrate::bps(u64::from(initial_bitrate))))
+            .enable_bwe(bitrate.map(|b| Bitrate::bps(u64::from(b))))
             .set_sctp_max_buffered_amount(SCTP_MAX_BUFFERED)
             .set_stats_interval(Some(Duration::from_secs(1)));
         config.codec_config().add_h264(
@@ -395,15 +444,6 @@ impl HostPeer {
             }
         }
 
-        let mut change = rtc.sdp_api();
-        let video = change.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
-        change.add_channel(INPUT_CHANNEL.into());
-        change.add_channel(FILES_CHANNEL.into());
-        let (offer, pending) = change
-            .apply()
-            .ok_or_else(|| AppError::Internal("WebRTC offer has no changes".into()))?;
-        let offer = offer.to_sdp_string();
-
         let (tx, datagrams) = mpsc::channel(256);
         let mut readers = Vec::with_capacity(sockets.len());
         for socket in &sockets {
@@ -412,15 +452,15 @@ impl HostPeer {
         let (turn_tx, turn) = mpsc::channel(256);
         let (gather_tx, gather) = mpsc::unbounded_channel();
 
-        let mut peer = Self {
+        let peer = Self {
             rtc,
             sockets,
             socket_addrs,
             readers,
-            video,
-            mid: first_mid(&offer),
+            video: None,
+            mid: "0".into(),
             pt: None,
-            pending: Some(pending),
+            pending: None,
             timeout: now,
             connected: false,
             ice_lost: false,
@@ -447,8 +487,60 @@ impl HostPeer {
         } else {
             tracing::info!(host = ?peer.socket_addrs, "host candidates");
         }
-        peer.drain()?;
-        Ok((peer, offer, PeerInputs { datagrams, turn, gather }))
+        Ok((peer, PeerInputs { datagrams, turn, gather }))
+    }
+
+    /// Viewer: answers the host's offer, the first one or an ICE restart. Local
+    /// candidates known by now are in the answer; [`HostPeer::start_gathering`] or
+    /// [`HostPeer::regather`] finds the others.
+    pub fn answer(&mut self, offer: &str) -> AppResult<(String, Vec<PeerEvent>)> {
+        let parsed = SdpOffer::from_sdp_string(offer)
+            .map_err(|e| AppError::validation(format!("invalid offer from the host: {e}")))?;
+        let restart = !self.remote_kinds.is_empty() || self.connected;
+        let answer = self
+            .rtc
+            .sdp_api()
+            .accept_offer(parsed)
+            .map_err(|e| AppError::Platform(format!("the host's offer was not accepted: {e}")))?
+            .to_sdp_string();
+        self.mid = first_mid(offer);
+        if restart {
+            // Reaching "connected" again is reported as `Reconnected`.
+            self.ice_lost = true;
+            self.remote_kinds.clear();
+            self.remote_ips.clear();
+            self.selected = None;
+        }
+        self.note_candidates(offer);
+        Ok((answer, self.drain()?))
+    }
+
+    /// Viewer, after answering an ICE restart: replaces the relays if there are new TURN
+    /// credentials, and looks again for what is missing.
+    pub fn regather(&mut self, fresh_relays: bool) -> AppResult<Vec<PeerEvent>> {
+        if fresh_relays {
+            let now = Instant::now();
+            for index in 0..self.relays.len() {
+                if let Some(c) = self.relays[index].candidate.take() {
+                    self.rtc.direct_api().invalidate_candidate(&c);
+                }
+                self.relays[index].alloc.close(now);
+                self.pump_relay(index, now);
+            }
+            self.relays.clear();
+        }
+        self.gather_missing();
+        self.drain()
+    }
+
+    /// Viewer: asks the host for a keyframe (a decoder that lost the picture).
+    pub fn request_keyframe(&mut self) -> AppResult<Vec<PeerEvent>> {
+        if let Some(mut writer) = self.video.and_then(|mid| self.rtc.writer(mid))
+            && let Err(e) = writer.request_keyframe(None, KeyframeRequestKind::Pli)
+        {
+            tracing::debug!("cannot ask for a keyframe: {e}");
+        }
+        self.drain()
     }
 
     /// Starts gathering server-reflexive and relayed candidates (sessions through the
@@ -530,7 +622,7 @@ impl HostPeer {
             .map_err(|e| {
                 AppError::Platform(format!("the viewer's answer was not accepted: {e}"))
             })?;
-        self.pt = self.rtc.writer(self.video).and_then(|w| {
+        self.pt = self.video.and_then(|mid| self.rtc.writer(mid)).and_then(|w| {
             w.payload_params()
                 .find(|p| p.spec().codec == Codec::H264)
                 .map(|p| p.pt())
@@ -540,6 +632,12 @@ impl HostPeer {
                 "the viewer cannot decode H.264 video".into(),
             ));
         }
+        self.note_candidates(sdp);
+        self.drain()
+    }
+
+    /// Remembers the other side's candidates listed in its SDP.
+    fn note_candidates(&mut self, sdp: &str) {
         let now = Instant::now();
         for line in sdp.lines().filter_map(|l| l.trim().strip_prefix("a=")) {
             if line.starts_with("candidate:")
@@ -548,7 +646,6 @@ impl HostPeer {
                 self.note_remote(&c, now);
             }
         }
-        self.drain()
     }
 
     /// Adds a candidate the viewer trickled through the server. Call after the answer
@@ -621,17 +718,22 @@ impl HostPeer {
             }
             self.gather(false, true);
         } else {
-            let need_stun = !self.options.relay_only && self.srflx.is_empty();
-            let need_turn = self.credentials.is_some()
-                && !self.relays.iter().any(|r| r.alloc.is_allocated() || r.pending());
-            if need_stun || need_turn {
-                self.gather(need_stun, need_turn);
-            } else {
-                self.out.push(PeerEvent::GatheringComplete);
-            }
+            self.gather_missing();
         }
         let events = self.drain()?;
         Ok((offer.to_sdp_string(), events))
+    }
+
+    /// A gathering round for the candidates an ICE restart does not have already.
+    fn gather_missing(&mut self) {
+        let need_stun = !self.options.relay_only && self.srflx.is_empty();
+        let need_turn = self.credentials.is_some()
+            && !self.relays.iter().any(|r| r.alloc.is_allocated() || r.pending());
+        if need_stun || need_turn {
+            self.gather(need_stun, need_turn);
+        } else {
+            self.out.push(PeerEvent::GatheringComplete);
+        }
     }
 
     /// Replaces the TURN credentials (renewal before they expire).
@@ -1068,7 +1170,7 @@ impl HostPeer {
         if !self.connected {
             return Ok(Vec::new());
         }
-        let Some(writer) = self.rtc.writer(self.video) else {
+        let Some(writer) = self.video.and_then(|mid| self.rtc.writer(mid)) else {
             return Ok(Vec::new());
         };
         let rtp_ticks = u64::try_from(frame.pts_us).unwrap_or(0) * 9 / 100; // µs → 90 kHz
@@ -1266,6 +1368,8 @@ impl HostPeer {
                     self.stats.estimate_bps = Some(bwe.as_u64());
                 }
                 self.stats.bytes_sent = s.peer_bytes_tx;
+                self.stats.bytes_received = s.peer_bytes_rx;
+                self.stats.loss_in_percent = s.ingress_loss_fraction.map(|l| l * 100.0);
                 let selected = s.selected_candidate_pair.map(|p| (p.local.addr, p.remote.addr));
                 if let Some((local, remote)) = selected {
                     let path = format!(
@@ -1287,6 +1391,15 @@ impl HostPeer {
                 if let Some(rtt) = s.rtt {
                     self.stats.rtt_ms = Some(rtt.as_secs_f32() * 1000.0);
                 }
+            }
+            Event::MediaIngressStats(s) => {
+                self.stats.jitter_ms = Some(s.jitter as f32 / 90.0);
+            }
+            Event::MediaAdded(m) if m.kind == MediaKind::Video && self.video.is_none() => {
+                self.video = Some(m.mid);
+            }
+            Event::MediaData(m) if Some(m.mid) == self.video => {
+                out.push(PeerEvent::Video(VideoUnit { data: m.data.to_vec(), contiguous: m.contiguous }));
             }
             Event::ChannelOpen(id, label) => {
                 tracing::info!(%label, "data channel open");
@@ -1399,6 +1512,70 @@ mod tests {
         let (_peer, offer, _inputs) =
             HostPeer::new(&[ip], 1_000_000, PeerOptions { relay_only: true }).await.unwrap();
         assert!(!offer.contains("a=candidate"));
+    }
+
+    /// Two peers on this computer: the viewer's answers what the host's offers, video,
+    /// messages and keyframe requests cross, and an ICE restart keeps all of it going.
+    #[tokio::test]
+    async fn the_viewers_end_receives_video_and_messages() {
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        let (mut host, offer, mut host_in) =
+            HostPeer::new(&[ip], 4_000_000, PeerOptions::default()).await.unwrap();
+        let (mut viewer, mut viewer_in) = HostPeer::viewer(&[ip], PeerOptions::default()).await.unwrap();
+        let (answer, _) = viewer.answer(&offer).unwrap();
+        host.accept_answer(&answer).unwrap();
+
+        // A keyframe over several packets: SPS, PPS and a slice.
+        let mut picture = vec![0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0xaa, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80, 0, 0, 0, 1, 0x65];
+        picture.extend((0..5000u32).map(|i| (i % 251) as u8 | 1));
+
+        let mut seen: Vec<PeerEvent> = Vec::new();
+        let mut at_host: Vec<PeerEvent> = Vec::new();
+        let mut pts = 0i64;
+        let mut restarted = false;
+        let mut after_restart = 0;
+        let until = Instant::now() + Duration::from_secs(20);
+        while after_restart < 3 {
+            assert!(Instant::now() < until, "viewer: {} events, host: {at_host:?}", seen.len());
+            let tick = Instant::now() + Duration::from_millis(20);
+            tokio::select! {
+                Some(i) = host_in.recv() => at_host.extend(host.handle_input(i).unwrap()),
+                Some(i) = viewer_in.recv() => {
+                    let events = viewer.handle_input(i).unwrap();
+                    let video = events.iter().any(|e| matches!(e, PeerEvent::Video(v) if v.data == picture));
+                    if events.contains(&PeerEvent::InputOpen) {
+                        assert!(viewer.send_input_message("hello").unwrap().0);
+                    }
+                    seen.extend(events);
+                    if video {
+                        // It may learn of the restart's success here as well.
+                        seen.extend(viewer.request_keyframe().unwrap());
+                    }
+                    after_restart += usize::from(video && seen.contains(&PeerEvent::Reconnected));
+                }
+                () = tokio::time::sleep_until(host.deadline().into()) => at_host.extend(host.handle_timeout().unwrap()),
+                () = tokio::time::sleep_until(viewer.deadline().into()) => seen.extend(viewer.handle_timeout().unwrap()),
+                () = tokio::time::sleep_until(tick.into()) => {}
+            }
+            if host.is_connected() {
+                pts += 1;
+                if pts % 5 == 0 {
+                    let frame = EncodedFrame { data: picture.clone(), keyframe: true, pts_us: pts * 20_000, latency_us: 0 };
+                    host.write_frame(frame).unwrap();
+                }
+            }
+            let talked = at_host.contains(&PeerEvent::Input(b"hello".to_vec()))
+                && at_host.contains(&PeerEvent::KeyframeRequest);
+            if talked && !restarted {
+                restarted = true;
+                let (offer, _) = host.restart(false).unwrap();
+                let (answer, _) = viewer.answer(&offer).unwrap();
+                viewer.regather(false).unwrap();
+                host.accept_answer(&answer).unwrap();
+            }
+        }
+        assert!(seen.contains(&PeerEvent::Connected) && seen.contains(&PeerEvent::FilesOpen));
+        assert!(!viewer.is_relayed());
     }
 
     /// STUN answers on the ICE socket become a trickled srflx candidate.

@@ -34,7 +34,7 @@ The installer shows this summary before it installs anything (`src-tauri/install
 
 Settings, connection history and logs stay on the computer (see the paths in [README.md](README.md)). Logs do not
 contain TURN passwords, the login token or the access password. If you set an access password, only a value to check
-it against is kept (`access-password.dat`, encrypted; in the Keychain on a Mac), not the password. Nothing is sent to us automatically from them; a person may copy them
+it against is kept (`access-password.dat`, encrypted; in the Keychain on a Mac; on Linux in a file only you can read), not the password. Nothing is sent to us automatically from them; a person may copy them
 from the Log page to send them to support.
 
 ## The other side of a session

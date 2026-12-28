@@ -1,8 +1,10 @@
+import { NativePeerConnection, type NativePicture } from "./nativePeer";
 import type { AccessRefusal, ConnectionType, IceServer, SharedMonitor, WebCandidate } from "@/types";
 
 /**
  * Viewer side of the WebRTC connection, running on WebView2's own RTCPeerConnection so
- * H.264 is decoded in hardware and frames never cross IPC. Signaling (offer/answer)
+ * H.264 is decoded in hardware and frames never cross IPC. Where the WebView has no WebRTC
+ * (Linux), {@link NativePeerConnection} takes its place. Signaling (offer/answer)
  * goes through the Rust core; this class only answers the host's offer, exposes the
  * incoming video stream and measures what arrives.
  *
@@ -26,7 +28,7 @@ export interface ViewerStats {
 }
 
 export interface ViewerPeerHandlers {
-  onStream: (stream: MediaStream) => void;
+  onStream: (stream: MediaStream | NativePicture) => void;
   onState: (state: RTCPeerConnectionState) => void;
   onStats: (stats: ViewerStats) => void;
   /** Trickle mode: a gathered candidate, `null` once gathering is complete. */
@@ -259,11 +261,15 @@ export class ViewerPeer {
     const iceServers = options.iceServers ?? [];
     this.trickle = options.trickle ?? false;
     this.gatherTimeoutMs = iceServers.length ? GATHER_TIMEOUT_SERVER_MS : GATHER_TIMEOUT_LAN_MS;
-    this.pc = new RTCPeerConnection({
+    const config: RTCConfiguration = {
       iceServers,
       bundlePolicy: "max-bundle",
       iceTransportPolicy: options.relayOnly ? "relay" : "all",
-    });
+    };
+    this.pc =
+      typeof RTCPeerConnection === "undefined"
+        ? (new NativePeerConnection(config, this.trickle) as unknown as RTCPeerConnection)
+        : new RTCPeerConnection(config);
     this.pc.addEventListener("icecandidate", (event) => {
       if (this.closed || !this.trickle) return;
       const c = event.candidate;
