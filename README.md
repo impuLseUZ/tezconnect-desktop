@@ -26,6 +26,7 @@ kept so existing data folders, autostart entries and LAN compatibility survive t
   Actions from the tagged source, and (from 0.3.0) a portable `…_x64-portable.zip`: unpack it and run
   `tezconnect.exe`, nothing is installed. The portable copy keeps its settings and sign-in in `%APPDATA%`, the
   same as the installed app, so only one of the two runs at a time; it needs WebView2, which Windows 11 has.
+  From 0.5.0 there are Linux packages too: `.deb`, `.rpm` and `.AppImage`.
 
 The installer shows what the program sends and to whom before it installs anything; see [PRIVACY.md](PRIVACY.md).
 The portable .zip carries the same notice as `NOTICE.txt`.
